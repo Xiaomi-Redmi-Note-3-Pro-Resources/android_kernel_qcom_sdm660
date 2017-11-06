@@ -3748,10 +3748,13 @@ static int try_set_ctrl(struct msm_vidc_inst *inst, struct v4l2_ctrl *ctrl)
 	{
 		property_id = HAL_PARAM_VENC_LOW_LATENCY;
 		if (ctrl->val ==
-			V4L2_CID_MPEG_VIDC_VIDEO_LOWLATENCY_ENABLE)
-			enable.enable = true;
-		else
-			enable.enable = false;
+			V4L2_CID_MPEG_VIDC_VIDEO_LOWLATENCY_ENABLE) {
+			enable.enable = 1;
+			inst->flags |= VIDC_LOW_LATENCY;
+		} else {
+			enable.enable = 0;
+			inst->flags &= ~VIDC_LOW_LATENCY;
+		}
 		pdata = &enable;
 		break;
 	}

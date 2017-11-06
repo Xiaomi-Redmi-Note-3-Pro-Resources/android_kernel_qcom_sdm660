@@ -94,6 +94,8 @@ int msm_vidc_table_get_target_freq(struct msm_vidc_bus_table_gov *gov,
 		if (data->color_formats[0] == HAL_COLOR_FORMAT_NV12_TP10_UBWC ||
 			data->color_formats[0] == HAL_COLOR_FORMAT_NV12_UBWC)
 			profile = VIDC_BUS_PROFILE_UBWC;
+		else if (data->low_latency_mode)
+			profile = VIDC_BUS_PROFILE_LOW_LATENCY;
 
 		freq = __get_bus_freq(gov, data, profile);
 

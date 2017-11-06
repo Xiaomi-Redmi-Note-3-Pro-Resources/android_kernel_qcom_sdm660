@@ -163,6 +163,7 @@ enum bus_profile {
 	VIDC_BUS_PROFILE_NORMAL			= BIT(0),
 	VIDC_BUS_PROFILE_LOW			= BIT(1),
 	VIDC_BUS_PROFILE_UBWC			= BIT(2),
+	VIDC_BUS_PROFILE_LOW_LATENCY		= BIT(3),
 };
 
 struct bus_profile_entry {

@@ -1160,6 +1160,8 @@ static int msm_vidc_load_bus_table(struct msm_vidc_platform_resources *res)
 			entry->profile = VIDC_BUS_PROFILE_LOW;
 		else if (of_find_property(child_node, "qcom,ubwc-mode", NULL))
 			entry->profile = VIDC_BUS_PROFILE_UBWC;
+		else if (of_find_property(child_node, "qcom,low-latency-mode", NULL))
+			entry->profile = VIDC_BUS_PROFILE_LOW_LATENCY;
 		else
 			entry->profile = VIDC_BUS_PROFILE_NORMAL;
 
