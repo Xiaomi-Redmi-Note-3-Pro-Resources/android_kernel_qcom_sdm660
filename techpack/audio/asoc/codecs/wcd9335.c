@@ -13718,8 +13718,13 @@ static int tasha_cpe_initialize(struct snd_soc_component *component)
 	cpe_svc_params.context = component;
 	cpe_params.cpe_svc_params = &cpe_svc_params;
 
+#ifdef CONFIG_ARCH_MSM8976
+	tasha->cpe_core = wcd_cpe_init("cpe", component,
+					&cpe_params);
+#else
 	tasha->cpe_core = wcd_cpe_init("cpe_9335", component,
 					&cpe_params);
+#endif
 	if (IS_ERR_OR_NULL(tasha->cpe_core)) {
 		dev_err(component->dev,
 			"%s: Failed to enable CPE\n",
