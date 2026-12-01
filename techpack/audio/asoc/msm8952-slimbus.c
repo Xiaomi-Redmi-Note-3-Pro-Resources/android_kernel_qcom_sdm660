@@ -3177,6 +3177,19 @@ static int msm8952_mclk_event(struct snd_soc_dapm_widget *w,
 	return 0;
 }
 
+/* optional external loudspeaker amplifier, switched by a GPIO */
+static int msm8952_spk_ext_pa_event(struct snd_soc_dapm_widget *w,
+		struct snd_kcontrol *kcontrol, int event)
+{
+	struct msm8952_asoc_mach_data *pdata =
+			snd_soc_card_get_drvdata(w->dapm->card);
+
+	if (gpio_is_valid(pdata->spk_pa_gpio))
+		gpio_set_value_cansleep(pdata->spk_pa_gpio,
+					!!SND_SOC_DAPM_EVENT_ON(event));
+	return 0;
+}
+
 static const struct snd_soc_dapm_widget msm8952_tasha_dapm_widgets[] = {
 
 	SND_SOC_DAPM_SUPPLY_S("MCLK", -1,  SND_SOC_NOPM, 0, 0,
@@ -3185,7 +3198,7 @@ static const struct snd_soc_dapm_widget msm8952_tasha_dapm_widgets[] = {
 	SND_SOC_DAPM_SPK("Lineout_1 amp", NULL),
 	SND_SOC_DAPM_SPK("Lineout_3 amp", NULL),
 	SND_SOC_DAPM_SPK("Lineout_2 amp", NULL),
-	SND_SOC_DAPM_SPK("Lineout_4 amp", NULL),
+	SND_SOC_DAPM_SPK("Lineout_4 amp", msm8952_spk_ext_pa_event),
 	SND_SOC_DAPM_MIC("Handset Mic", NULL),
 	SND_SOC_DAPM_MIC("Headset Mic", NULL),
 	SND_SOC_DAPM_MIC("Secondary Mic", NULL),
@@ -3676,6 +3689,23 @@ static int msm8952_asoc_machine_probe(struct platform_device *pdev)
 			pr_err("%s ioremap failure for muxsel virt addr\n",
 				__func__);
 			ret = -ENOMEM;
+			goto err;
+		}
+	}
+
+	pdata->spk_pa_gpio = of_get_named_gpio(pdev->dev.of_node,
+					"qcom,msm-spk-ext-pa", 0);
+	if (pdata->spk_pa_gpio == -EPROBE_DEFER) {
+		ret = -EPROBE_DEFER;
+		goto err;
+	}
+	if (gpio_is_valid(pdata->spk_pa_gpio)) {
+		ret = devm_gpio_request_one(&pdev->dev, pdata->spk_pa_gpio,
+					    GPIOF_OUT_INIT_LOW, "spk_ext_pa");
+		if (ret) {
+			dev_err(&pdev->dev,
+				"speaker amplifier GPIO request failed (%d)\n",
+				ret);
 			goto err;
 		}
 	}
