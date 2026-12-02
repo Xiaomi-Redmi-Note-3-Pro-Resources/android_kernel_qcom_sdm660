@@ -18,6 +18,7 @@
 #include <linux/slab.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
+#include <linux/regulator/consumer.h>
 #include <media/rc-core.h>
 
 #define DRIVER_NAME	"pwm-ir-tx"
@@ -25,6 +26,7 @@
 
 struct pwm_ir {
 	struct pwm_device *pwm;
+	struct regulator *vdd;
 	unsigned int carrier;
 	unsigned int duty_cycle;
 };
@@ -61,7 +63,7 @@ static int pwm_ir_tx(struct rc_dev *dev, unsigned int *txbuf,
 {
 	struct pwm_ir *pwm_ir = dev->priv;
 	struct pwm_device *pwm = pwm_ir->pwm;
-	int i, duty, period;
+	int i, duty, period, ret;
 	ktime_t edge;
 	long delta;
 
@@ -69,6 +71,12 @@ static int pwm_ir_tx(struct rc_dev *dev, unsigned int *txbuf,
 	duty = DIV_ROUND_CLOSEST(pwm_ir->duty_cycle * period, 100);
 
 	pwm_config(pwm, duty, period);
+
+	if (pwm_ir->vdd) {
+		ret = regulator_enable(pwm_ir->vdd);
+		if (ret)
+			return ret;
+	}
 
 	edge = ktime_get();
 
@@ -86,6 +94,9 @@ static int pwm_ir_tx(struct rc_dev *dev, unsigned int *txbuf,
 
 	pwm_disable(pwm);
 
+	if (pwm_ir->vdd)
+		regulator_disable(pwm_ir->vdd);
+
 	return count;
 }
 
@@ -102,6 +113,13 @@ static int pwm_ir_probe(struct platform_device *pdev)
 	pwm_ir->pwm = devm_pwm_get(&pdev->dev, NULL);
 	if (IS_ERR(pwm_ir->pwm))
 		return PTR_ERR(pwm_ir->pwm);
+
+	pwm_ir->vdd = devm_regulator_get_optional(&pdev->dev, "vdd");
+	if (IS_ERR(pwm_ir->vdd)) {
+		if (PTR_ERR(pwm_ir->vdd) != -ENODEV)
+			return PTR_ERR(pwm_ir->vdd);
+		pwm_ir->vdd = NULL;
+	}
 
 	pwm_ir->carrier = 38000;
 	pwm_ir->duty_cycle = 50;
