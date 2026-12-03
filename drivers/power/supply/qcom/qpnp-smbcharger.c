@@ -45,6 +45,8 @@
 #include <linux/pmic-voter.h>
 #include <linux/iio/consumer.h>
 
+#include "smbchg-board-temp.h"
+
 /* Mask/Bit helpers */
 #define _SMB_MASK(BITS, POS) \
 	((unsigned char)(((1 << (BITS)) - 1) << (POS)))
@@ -202,6 +204,9 @@ struct smbchg_chip {
 	unsigned int			thermal_levels;
 	unsigned int			therm_lvl_sel;
 	unsigned int			*thermal_mitigation;
+	struct qpnp_vadc_chip		*board_vadc;
+	struct delayed_work		board_temp_work;
+	int				board_temp_level;
 
 	/* irqs */
 	int				batt_hot_irq;
@@ -338,6 +343,7 @@ enum wake_reason {
 /* ICL VOTERS */
 #define PSY_ICL_VOTER		"PSY_ICL_VOTER"
 #define THERMAL_ICL_VOTER	"THERMAL_ICL_VOTER"
+#define BOARD_TEMP_ICL_VOTER	"BOARD_TEMP_ICL_VOTER"
 #define HVDCP_ICL_VOTER		"HVDCP_ICL_VOTER"
 #define USER_ICL_VOTER		"USER_ICL_VOTER"
 #define WEAK_CHARGER_ICL_VOTER	"WEAK_CHARGER_ICL_VOTER"
@@ -363,6 +369,8 @@ enum wake_reason {
  * temperature levels rise
  */
 #define THERMAL_EN_VOTER	"THERMAL_EN_VOTER"
+/* the board is too warm to charge, see smbchg-board-temp.h */
+#define BOARD_TEMP_EN_VOTER	"BOARD_TEMP_EN_VOTER"
 /*
  * an external OTG supply is being used, suspend charge path so the
  * charger does not accidentally try to charge from the external supply.
@@ -2463,6 +2471,7 @@ static int usb_suspend_vote_cb(struct votable *votable,
 		return rc;
 
 	if ((strcmp(client, THERMAL_EN_VOTER) == 0)
+		|| (strcmp(client, BOARD_TEMP_EN_VOTER) == 0)
 		|| (strcmp(client, POWER_SUPPLY_EN_VOTER) == 0)
 		|| (strcmp(client, USER_EN_VOTER) == 0)
 		|| (strcmp(client, FAKE_BATTERY_EN_VOTER) == 0))
@@ -4443,6 +4452,110 @@ static int smbchg_restricted_charging(struct smbchg_chip *chip, bool enable)
 	return rc;
 }
 
+#define BOARD_TEMP_POLL_MS	10000
+
+/*
+ * Its own voters, so that the limit holds whatever userspace writes to
+ * system_temp_level.
+ */
+static void smbchg_board_temp_apply(struct smbchg_chip *chip, int level)
+{
+	bool suspend, limit;
+	int ma = 0;
+
+	if (!chip->thermal_mitigation || !chip->thermal_levels)
+		return;
+	if (level >= (int)chip->thermal_levels)
+		level = chip->thermal_levels - 1;
+	suspend = level && level == chip->thermal_levels - 1;
+	limit = level && !suspend;
+	if (limit)
+		ma = chip->thermal_mitigation[level];
+
+	vote(chip->usb_icl_votable, BOARD_TEMP_ICL_VOTER, limit, ma);
+	vote(chip->usb_suspend_votable, BOARD_TEMP_EN_VOTER, suspend, 0);
+}
+
+/*
+ * Runs while a USB charger is attached. chip->usb_present follows the source
+ * detection, which a suspended input keeps.
+ */
+static void smbchg_board_temp_work(struct work_struct *work)
+{
+	struct smbchg_chip *chip = container_of(to_delayed_work(work),
+			struct smbchg_chip, board_temp_work);
+	bool charger = chip->usb_present;
+	struct qpnp_vadc_result result;
+	int level = 0, rc;
+
+	if (charger) {
+		level = chip->board_temp_level;
+		rc = qpnp_vadc_read(chip->board_vadc, P_MUX4_1_1, &result);
+		if (rc) {
+			pr_err_ratelimited("Couldn't read board temp rc=%d\n", rc);
+		} else {
+			level = smbchg_board_temp_level(level,
+					(int)result.physical);
+			if (level != chip->board_temp_level)
+				pr_info("board at %d mdegC, charge limit level %d\n",
+						(int)result.physical, level);
+		}
+	}
+
+	if (level != chip->board_temp_level) {
+		chip->board_temp_level = level;
+		smbchg_board_temp_apply(chip, level);
+	}
+
+	if (charger)
+		queue_delayed_work(system_power_efficient_wq,
+				&chip->board_temp_work,
+				msecs_to_jiffies(BOARD_TEMP_POLL_MS));
+}
+
+static void smbchg_board_temp_check(struct smbchg_chip *chip)
+{
+	if (chip->board_vadc)
+		mod_delayed_work(system_power_efficient_wq,
+				&chip->board_temp_work, 0);
+}
+
+/* The thermistor on the board, biased from its own LDO */
+static int smbchg_board_temp_init(struct smbchg_chip *chip)
+{
+	struct qpnp_vadc_chip *vadc;
+	struct regulator *vdd;
+	int rc;
+
+	if (!of_find_property(chip->dev->of_node, "qcom,board_ntc-vadc", NULL))
+		return 0;
+
+	vadc = qpnp_get_vadc(chip->dev, "board_ntc");
+	if (IS_ERR(vadc)) {
+		rc = PTR_ERR(vadc);
+		goto fail;
+	}
+
+	vdd = devm_regulator_get(chip->dev, "ntc_vdd");
+	if (IS_ERR(vdd)) {
+		rc = PTR_ERR(vdd);
+		goto fail;
+	}
+
+	rc = regulator_enable(vdd);
+	if (rc)
+		goto fail;
+
+	chip->board_vadc = vadc;
+	return 0;
+
+fail:
+	if (rc == -EPROBE_DEFER)
+		return rc;
+	dev_err(chip->dev, "No charge limit for a warm board, rc=%d\n", rc);
+	return 0;
+}
+
 static void handle_usb_removal(struct smbchg_chip *chip)
 {
 	struct power_supply *parallel_psy = get_parallel_psy(chip);
@@ -4463,6 +4576,7 @@ static void handle_usb_removal(struct smbchg_chip *chip)
 	smbchg_change_usb_supply_type(chip, POWER_SUPPLY_TYPE_USB);
 	extcon_set_state_sync(chip->extcon, EXTCON_USB, chip->usb_present);
 	smbchg_request_dpdm(chip, false);
+	smbchg_board_temp_check(chip);
 	schedule_work(&chip->usb_set_online_work);
 
 	pr_smb(PR_MISC, "setting usb psy health UNKNOWN\n");
@@ -4520,6 +4634,7 @@ static void handle_usb_insertion(struct smbchg_chip *chip)
 	read_usb_type(chip, &usb_type_name, &usb_supply_type);
 	pr_smb(PR_STATUS,
 		"inserted type = %d (%s)", usb_supply_type, usb_type_name);
+	smbchg_board_temp_check(chip);
 
 	smbchg_aicl_deglitch_wa_check(chip);
 	if (chip->typec_psy)
@@ -7882,6 +7997,10 @@ static int smbchg_probe(struct platform_device *pdev)
 		return -EINVAL;
 	}
 
+	chip->dev = &pdev->dev;
+	rc = smbchg_board_temp_init(chip);
+	if (rc)
+		return rc;
 
 	chip->vchg_vadc_chan = iio_channel_get(&pdev->dev, "vchg_sns");
 	if (IS_ERR(chip->vchg_vadc_chan)) {
@@ -7981,12 +8100,12 @@ static int smbchg_probe(struct platform_device *pdev)
 			smbchg_parallel_usb_en_work);
 	INIT_DELAYED_WORK(&chip->vfloat_adjust_work, smbchg_vfloat_adjust_work);
 	INIT_DELAYED_WORK(&chip->hvdcp_det_work, smbchg_hvdcp_det_work);
+	INIT_DELAYED_WORK(&chip->board_temp_work, smbchg_board_temp_work);
 	init_completion(&chip->src_det_lowered);
 	init_completion(&chip->src_det_raised);
 	init_completion(&chip->usbin_uv_lowered);
 	init_completion(&chip->usbin_uv_raised);
 	chip->pdev = pdev;
-	chip->dev = &pdev->dev;
 
 	chip->typec_psy = typec_psy;
 	chip->fake_battery_soc = -EINVAL;
@@ -8167,6 +8286,7 @@ unregister_led_class:
 		led_classdev_unregister(&chip->led_cdev);
 out:
 	handle_usb_removal(chip);
+	cancel_delayed_work_sync(&chip->board_temp_work);
 votables_cleanup:
 	if (chip->hvdcp_enable_votable)
 		destroy_votable(chip->hvdcp_enable_votable);
@@ -8196,6 +8316,7 @@ static int smbchg_remove(struct platform_device *pdev)
 	struct smbchg_chip *chip = dev_get_drvdata(&pdev->dev);
 
 	debugfs_remove_recursive(chip->debug_root);
+	cancel_delayed_work_sync(&chip->board_temp_work);
 
 	destroy_votable(chip->aicl_deglitch_short_votable);
 	destroy_votable(chip->hw_aicl_rerun_enable_indirect_votable);
