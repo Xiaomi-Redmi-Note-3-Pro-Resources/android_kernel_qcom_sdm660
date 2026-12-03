@@ -799,16 +799,6 @@ void msm_isp_check_for_output_error(struct vfe_device *vfe_dev,
 				}
 			}
 		}
-
-		if (stream_info->state == RESUMING &&
-			!stream_info->controllable_output) {
-			ISP_DBG("%s: axi_updating_mask strm_id %x frm_id %d\n",
-				__func__, stream_idx,
-				vfe_dev->axi_data.src_info[SRC_TO_INTF(
-					stream_info->stream_src)].frame_id);
-			sof_info->axi_updating_mask |=
-				1 << stream_idx;
-		}
 	}
 
 	vfe_dev->reg_updated = 0;
@@ -1360,7 +1350,6 @@ int msm_isp_request_axi_stream(struct vfe_device *vfe_dev, void *arg)
 		return rc;
 	}
 
-	stream_info->rdi_input_type = stream_cfg_cmd->rdi_input_type;
 	vfe_dev->reg_update_requested &=
 		~(BIT(SRC_TO_INTF(stream_info->stream_src)));
 
@@ -2397,8 +2386,8 @@ int msm_isp_drop_frame(struct vfe_device *vfe_dev,
 						done_buf->bufq_handle);
 					return -EINVAL;
 				}
-				sof_info->reg_update_fail_mask_ext |=
-					(bufq->bufq_handle & 0xFF);
+				sof_info->reg_update_fail_mask |=
+					1 << (bufq->bufq_handle & 0xF);
 			}
 		}
 		/*Avoid Drop Frame and re-issue pingpong cfg*/
@@ -2643,6 +2632,7 @@ static int msm_isp_update_stream_bandwidth(
 {
 	int i, rc = 0;
 	uint64_t total_bandwidth = 0;
+	uint64_t stats_ab;
 	int vfe_idx;
 	struct vfe_device *vfe_dev;
 
@@ -2659,9 +2649,12 @@ static int msm_isp_update_stream_bandwidth(
 				stream_info->bandwidth[vfe_idx];
 		}
 		vfe_dev->total_bandwidth = total_bandwidth;
+		stats_ab = vfe_dev->axi_data.src_info[VFE_PIX_0].stats_ab;
 		rc = msm_isp_update_bandwidth(ISP_VFE0 + vfe_dev->pdev->id,
-			(total_bandwidth + vfe_dev->hw_info->min_ab),
-			(total_bandwidth + vfe_dev->hw_info->min_ib));
+			total_bandwidth +
+				(stats_ab ? stats_ab : vfe_dev->hw_info->min_ab),
+			total_bandwidth +
+				(stats_ab ? stats_ab : vfe_dev->hw_info->min_ib));
 
 		if (rc < 0)
 			pr_err("%s: update failed rc %d stream src %d vfe dev %d\n",
@@ -2669,6 +2662,22 @@ static int msm_isp_update_stream_bandwidth(
 				vfe_dev->pdev->id);
 	}
 	return rc;
+}
+
+/* userspace drops the bus vote while the camera sleeps and restores it on wake */
+int msm_isp_cfg_hw_state(struct vfe_device *vfe_dev,
+	enum msm_vfe_hw_state hw_state)
+{
+	uint64_t ab = 0, ib = 0;
+	uint64_t stats_ab = vfe_dev->axi_data.src_info[VFE_PIX_0].stats_ab;
+
+	if (hw_state != HW_STATE_SLEEP) {
+		ab = vfe_dev->total_bandwidth +
+			(stats_ab ? stats_ab : vfe_dev->hw_info->min_ab);
+		ib = vfe_dev->total_bandwidth +
+			(stats_ab ? stats_ab : vfe_dev->hw_info->min_ib);
+	}
+	return msm_isp_update_bandwidth(ISP_VFE0 + vfe_dev->pdev->id, ab, ib);
 }
 
 int msm_isp_ab_ib_update_lpm_mode(struct vfe_device *vfe_dev, void *arg)

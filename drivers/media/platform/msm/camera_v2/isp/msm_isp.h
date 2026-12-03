@@ -519,6 +519,7 @@ struct msm_vfe_src_info {
 	struct msm_vfe_dual_hw_ms_info dual_hw_ms_info;
 	bool accept_frame;
 	uint32_t lpm;
+	uint64_t stats_ab;
 };
 
 struct msm_vfe_fetch_engine_info {

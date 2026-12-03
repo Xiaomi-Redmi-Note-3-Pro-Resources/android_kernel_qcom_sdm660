@@ -45,6 +45,7 @@ enum ISP_START_PIXEL_PATTERN {
 	ISP_BAYER_GRGRGR,
 	ISP_BAYER_BGBGBG,
 	ISP_BAYER_GBGBGB,
+	ISP_BAYER_GGGGGG,
 	ISP_YUV_YCbYCr,
 	ISP_YUV_YCrYCb,
 	ISP_YUV_CbYCrY,
@@ -170,14 +171,6 @@ struct msm_vfe_fetch_engine_cfg {
 	uint32_t buf_stride;
 };
 
-enum msm_vfe_camif_output_format {
-	CAMIF_QCOM_RAW,
-	CAMIF_MIPI_RAW,
-	CAMIF_PLAIN_8,
-	CAMIF_PLAIN_16,
-	CAMIF_MAX_FORMAT,
-};
-
 /*
  * Camif output general configuration
  */
@@ -187,11 +180,6 @@ struct msm_vfe_camif_subsample_cfg {
 	uint32_t sof_counter_step;
 	uint32_t pixel_skip;
 	uint32_t line_skip;
-	uint32_t first_line;
-	uint32_t last_line;
-	uint32_t first_pixel;
-	uint32_t last_pixel;
-	enum msm_vfe_camif_output_format output_format;
 };
 
 /*
@@ -206,7 +194,6 @@ struct msm_vfe_camif_cfg {
 	uint32_t last_line;
 	uint32_t epoch_line0;
 	uint32_t epoch_line1;
-	uint32_t is_split;
 	enum msm_vfe_camif_input camif_input;
 	struct msm_vfe_camif_subsample_cfg subsample_cfg;
 };
@@ -338,7 +325,7 @@ struct msm_vfe_axi_stream_request_cmd {
 	uint32_t controllable_output;
 	uint32_t burst_len;
 	/* Flag indicating memory input stream */
-	enum msm_stream_rdi_input_type rdi_input_type;
+	enum msm_stream_memory_input_t memory_input;
 };
 
 struct msm_vfe32_axi_stream_request_cmd {
@@ -381,6 +368,12 @@ struct msm_vfe_axi_stream_cfg_cmd {
 	uint8_t sync_frame_id_src;
 };
 
+enum msm_vfe_hw_state {
+	HW_STATE_NONE,
+	HW_STATE_SLEEP,
+	HW_STATE_AWAKE,
+};
+
 enum msm_vfe_axi_stream_update_type {
 	ENABLE_STREAM_BUF_DIVERT,
 	DISABLE_STREAM_BUF_DIVERT,
@@ -391,8 +384,8 @@ enum msm_vfe_axi_stream_update_type {
 	UPDATE_STREAM_ADD_BUFQ,
 	UPDATE_STREAM_REMOVE_BUFQ,
 	UPDATE_STREAM_SW_FRAME_DROP,
-	UPDATE_STREAM_REQUEST_FRAMES_VER2,
 	UPDATE_STREAM_OFFLINE_AXI_CONFIG,
+	UPDATE_STREAM_REQUEST_FRAMES_VER2,
 };
 #define UPDATE_STREAM_REQUEST_FRAMES_VER2 UPDATE_STREAM_REQUEST_FRAMES_VER2
 
@@ -656,11 +649,12 @@ enum msm_isp_event_mask_index {
 	ISP_EVENT_MASK_INDEX_BUF_DIVERT			= 6,
 	ISP_EVENT_MASK_INDEX_COMP_STATS_NOTIFY		= 7,
 	ISP_EVENT_MASK_INDEX_MASK_FE_READ_DONE		= 8,
-	ISP_EVENT_MASK_INDEX_BUF_DONE			= 9,
-	ISP_EVENT_MASK_INDEX_REG_UPDATE_MISSING		= 10,
-	ISP_EVENT_MASK_INDEX_PING_PONG_MISMATCH		= 11,
+	ISP_EVENT_MASK_INDEX_HW_FATAL_ERROR		= 9,
+	ISP_EVENT_MASK_INDEX_PING_PONG_MISMATCH		= 10,
+	ISP_EVENT_MASK_INDEX_REG_UPDATE_MISSING		= 11,
 	ISP_EVENT_MASK_INDEX_BUF_FATAL_ERROR		= 12,
 	ISP_EVENT_MASK_INDEX_SOF_UPDATE_NANOSEC		= 13,
+	ISP_EVENT_MASK_INDEX_MAX			= 13,
 };
 
 
@@ -693,8 +687,8 @@ enum msm_isp_event_mask_index {
 #define ISP_EVENT_SUBS_MASK_FE_READ_DONE \
 			(1 << ISP_EVENT_MASK_INDEX_MASK_FE_READ_DONE)
 
-#define ISP_EVENT_SUBS_MASK_BUF_DONE \
-			(1 << ISP_EVENT_MASK_INDEX_BUF_DONE)
+#define ISP_EVENT_SUBS_MASK_HW_FATAL_ERROR \
+			(1 << ISP_EVENT_MASK_INDEX_HW_FATAL_ERROR)
 
 #define ISP_EVENT_SUBS_MASK_REG_UPDATE_MISSING \
 			(1 << ISP_EVENT_MASK_INDEX_REG_UPDATE_MISSING)
@@ -841,14 +835,6 @@ struct msm_isp_sof_info {
 	uint16_t stats_get_buf_fail_mask;
 	/* delta between master and slave */
 	struct msm_isp_ms_delta_info ms_delta_info;
-	/*
-	 * mask with AXI_SRC in paused state. In PAUSED
-	 * state there is no Buffer output. So this mask is used
-	 * to report drop.
-	 */
-	uint16_t axi_updating_mask;
-	/* extended mask with bufq_handle for regs not updated */
-	uint32_t reg_update_fail_mask_ext;
 };
 #define AXI_UPDATING_MASK 1
 #define REG_UPDATE_FAIL_MASK_EXT 1
@@ -974,6 +960,10 @@ struct msm_vfe_nano_sec_timestamp {
 #define V4L2_PIX_FMT_SGRBG14 v4l2_fourcc('B', 'A', '1', '4') /* 14 GRGR.BGBG.*/
 #define V4L2_PIX_FMT_SRGGB14 v4l2_fourcc('R', 'G', '1', '4') /* 14 RGRG.GBGB.*/
 
+struct msm_isp_set_stats_ab {
+	uint64_t stats_ab;
+};
+
 enum msm_isp_ioctl_cmd_code {
 	MSM_VFE_REG_CFG = BASE_VIDIOC_PRIVATE,
 	MSM_ISP_REQUEST_BUF,
@@ -998,12 +988,14 @@ enum msm_isp_ioctl_cmd_code {
 	MSM_ISP_FETCH_ENG_START,
 	MSM_ISP_DEQUEUE_BUF,
 	MSM_ISP_SET_DUAL_HW_MASTER_SLAVE,
+	MSM_ISP_SET_STATS_BANDWIDTH,
 	MSM_ISP_MAP_BUF_START_FE,
 	MSM_ISP_UNMAP_BUF,
 	MSM_ISP_AHB_CLK_CFG,
-	MSM_ISP_DUAL_HW_MASTER_SLAVE_SYNC,
 	MSM_ISP_FETCH_ENG_MULTI_PASS_START,
 	MSM_ISP_MAP_BUF_START_MULTI_PASS_FE,
+	MSM_ISP_CFG_HW_STATE,
+	MSM_ISP_DUAL_HW_MASTER_SLAVE_SYNC,
 	MSM_ISP_REQUEST_BUF_VER2,
 	MSM_ISP_DUAL_HW_LPM_MODE,
 	MSM_ISP32_REQUEST_STREAM,
@@ -1108,6 +1100,10 @@ enum msm_isp_ioctl_cmd_code {
 	_IOWR('V', MSM_ISP_SET_DUAL_HW_MASTER_SLAVE, \
 		struct msm_isp_set_dual_hw_ms_cmd)
 
+#define VIDIOC_MSM_ISP_SET_STATS_BANDWIDTH \
+	_IOWR('V', MSM_ISP_SET_STATS_BANDWIDTH, \
+		struct msm_isp_set_stats_ab)
+
 #define VIDIOC_MSM_ISP_MAP_BUF_START_FE \
 	_IOWR('V', MSM_ISP_MAP_BUF_START_FE, \
 		struct msm_vfe_fetch_eng_start)
@@ -1118,6 +1114,9 @@ enum msm_isp_ioctl_cmd_code {
 
 #define VIDIOC_MSM_ISP_AHB_CLK_CFG \
 	_IOWR('V', MSM_ISP_AHB_CLK_CFG, struct msm_isp_ahb_clk_cfg)
+
+#define VIDIOC_MSM_ISP_CFG_HW_STATE \
+	_IOWR('V', MSM_ISP_CFG_HW_STATE, enum msm_vfe_hw_state)
 
 #define VIDIOC_MSM_ISP_DUAL_HW_MASTER_SLAVE_SYNC \
 	_IOWR('V', MSM_ISP_DUAL_HW_MASTER_SLAVE_SYNC, \

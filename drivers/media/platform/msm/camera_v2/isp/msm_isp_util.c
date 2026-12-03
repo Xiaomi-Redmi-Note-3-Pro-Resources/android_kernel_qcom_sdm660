@@ -248,14 +248,14 @@ static inline u32 msm_isp_evt_mask_to_isp_event(u32 evt_mask)
 	case ISP_EVENT_MASK_INDEX_BUF_DIVERT:
 		evt_id = ISP_EVENT_BUF_DIVERT;
 		break;
-	case ISP_EVENT_MASK_INDEX_BUF_DONE:
-		evt_id = ISP_EVENT_BUF_DONE;
-		break;
 	case ISP_EVENT_MASK_INDEX_COMP_STATS_NOTIFY:
 		evt_id = ISP_EVENT_COMP_STATS_NOTIFY;
 		break;
 	case ISP_EVENT_MASK_INDEX_MASK_FE_READ_DONE:
 		evt_id = ISP_EVENT_FE_READ_DONE;
+		break;
+	case ISP_EVENT_MASK_INDEX_HW_FATAL_ERROR:
+		evt_id = ISP_EVENT_HW_FATAL_ERROR;
 		break;
 	case ISP_EVENT_MASK_INDEX_PING_PONG_MISMATCH:
 		evt_id = ISP_EVENT_PING_PONG_MISMATCH;
@@ -513,6 +513,17 @@ static int msm_isp_cfg_pix(struct vfe_device *vfe_dev,
 			vfe_dev, &input_cfg->d.pix_cfg);
 	vfe_dev->hw_info->vfe_ops.core_ops.reg_update(vfe_dev, VFE_PIX_0);
 	return rc;
+}
+
+/* what userspace wants voted on top of the streams, for the statistics engines */
+static int msm_isp_cfg_set_stats_ab(struct vfe_device *vfe_dev, void *arg)
+{
+	struct msm_isp_set_stats_ab *stats = arg;
+
+	if (stats->stats_ab == 0 || stats->stats_ab == (uint64_t)-1)
+		stats->stats_ab = MSM_ISP_MIN_AB;
+	vfe_dev->axi_data.src_info[VFE_PIX_0].stats_ab = stats->stats_ab;
+	return 0;
 }
 
 static int msm_isp_cfg_rdi(struct vfe_device *vfe_dev,
@@ -975,6 +986,11 @@ static long msm_isp_ioctl_unlocked(struct v4l2_subdev *sd,
 		rc = msm_isp_cfg_input(vfe_dev, arg);
 		mutex_unlock(&vfe_dev->core_mutex);
 		break;
+	case VIDIOC_MSM_ISP_SET_STATS_BANDWIDTH:
+		mutex_lock(&vfe_dev->core_mutex);
+		rc = msm_isp_cfg_set_stats_ab(vfe_dev, arg);
+		mutex_unlock(&vfe_dev->core_mutex);
+		break;
 	case VIDIOC_MSM_ISP_AHB_CLK_CFG:
 		mutex_lock(&vfe_dev->core_mutex);
 		if (vfe_dev->hw_info->vfe_ops.core_ops.ahb_clk_cfg)
@@ -992,6 +1008,12 @@ static long msm_isp_ioctl_unlocked(struct v4l2_subdev *sd,
 	case VIDIOC_MSM_ISP_DUAL_HW_MASTER_SLAVE_SYNC:
 		mutex_lock(&vfe_dev->core_mutex);
 		rc = msm_isp_dual_hw_master_slave_sync(vfe_dev, arg);
+		mutex_unlock(&vfe_dev->core_mutex);
+		break;
+	case VIDIOC_MSM_ISP_CFG_HW_STATE:
+		mutex_lock(&vfe_dev->core_mutex);
+		rc = msm_isp_cfg_hw_state(vfe_dev,
+			*(enum msm_vfe_hw_state *)arg);
 		mutex_unlock(&vfe_dev->core_mutex);
 		break;
 	case VIDIOC_MSM_ISP_DUAL_HW_LPM_MODE:

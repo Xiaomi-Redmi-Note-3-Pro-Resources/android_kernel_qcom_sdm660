@@ -174,4 +174,6 @@ int msm_isp_cfg_offline_ping_pong_address(struct vfe_device *vfe_dev,
 	uint32_t buf_idx);
 int msm_isp_ab_ib_update_lpm_mode(struct vfe_device *vfe_dev,
 	void *arg);
+int msm_isp_cfg_hw_state(struct vfe_device *vfe_dev,
+	enum msm_vfe_hw_state hw_state);
 #endif /* __MSM_ISP_AXI_UTIL_H__ */

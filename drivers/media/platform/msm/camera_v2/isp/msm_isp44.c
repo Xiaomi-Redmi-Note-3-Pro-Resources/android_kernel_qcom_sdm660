@@ -989,7 +989,7 @@ static void msm_vfe44_cfg_camif(struct vfe_device *vfe_dev,
 		&pix_cfg->camif_cfg.subsample_cfg;
 	uint16_t bus_sub_en = 0;
 
-	vfe_dev->dual_vfe_enable = camif_cfg->is_split;
+	vfe_dev->dual_vfe_enable = pix_cfg->is_split;
 
 	msm_camera_io_w(pix_cfg->input_mux << 16 | pix_cfg->pixel_pattern,
 		vfe_dev->vfe_base + 0x1C);
