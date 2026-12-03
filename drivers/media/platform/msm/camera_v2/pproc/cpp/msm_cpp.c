@@ -94,15 +94,6 @@
 		buff_mgr_info.index = cur_index; \
 }
 
-/*
- * Default value for get buf to be used - 0xFFFFFFFF
- * 0 is a valid index
- * no valid index from userspace, use last buffer from queue.
- */
-#define DEFAULT_OUTPUT_BUF_INDEX 0xFFFFFFFF
-#define IS_DEFAULT_OUTPUT_BUF_INDEX(index) \
-	((index == DEFAULT_OUTPUT_BUF_INDEX) ? 1 : 0)
-
 static struct msm_cpp_vbif_data cpp_vbif;
 static int msm_cpp_buffer_ops(struct cpp_device *cpp_dev,
 	uint32_t buff_mgr_ops, uint32_t ids, void *arg);
@@ -2651,7 +2642,6 @@ static int msm_cpp_cfg_frame(struct cpp_device *cpp_dev,
 	uint8_t tnr_enabled;
 	enum msm_camera_buf_mngr_buf_type buf_type =
 		MSM_CAMERA_BUF_MNGR_BUF_PLANAR;
-	uint32_t ioctl_cmd, idx;
 	uint32_t op_index, dup_index;
 
 	stripe_base = cpp_dev->payload_params.stripe_base;
@@ -2771,16 +2761,13 @@ static int msm_cpp_cfg_frame(struct cpp_device *cpp_dev,
 			buff_mgr_info.stream_id = (iden & 0xFFFF);
 			buff_mgr_info.type = buf_type;
 
-			if (IS_DEFAULT_OUTPUT_BUF_INDEX(buff_mgr_info.index)) {
-				ioctl_cmd = VIDIOC_MSM_BUF_MNGR_GET_BUF;
-				idx = 0x0;
-			} else {
-				ioctl_cmd = VIDIOC_MSM_BUF_MNGR_IOCTL_CMD;
-				idx =
-				MSM_CAMERA_BUF_MNGR_IOCTL_ID_GET_BUF_BY_IDX;
-			}
+			/*
+			 * the next buffer in the queue: userspace of this
+			 * interface leaves the index at 0 and means nothing by it
+			 */
 			rc = msm_cpp_buffer_ops(cpp_dev,
-				ioctl_cmd, idx, &buff_mgr_info);
+				VIDIOC_MSM_BUF_MNGR_GET_BUF, 0x0,
+				&buff_mgr_info);
 			if (rc < 0) {
 				rc = -EAGAIN;
 				pr_debug("%s:get_buf err rc:%d, index %d\n",
@@ -2836,15 +2823,8 @@ static int msm_cpp_cfg_frame(struct cpp_device *cpp_dev,
 		dup_buff_mgr_info.stream_id = (iden & 0xFFFF);
 		dup_buff_mgr_info.type =
 			MSM_CAMERA_BUF_MNGR_BUF_PLANAR;
-		if (IS_DEFAULT_OUTPUT_BUF_INDEX(dup_buff_mgr_info.index)) {
-			ioctl_cmd = VIDIOC_MSM_BUF_MNGR_GET_BUF;
-			idx = 0x0;
-		} else {
-			ioctl_cmd = VIDIOC_MSM_BUF_MNGR_IOCTL_CMD;
-			idx = MSM_CAMERA_BUF_MNGR_IOCTL_ID_GET_BUF_BY_IDX;
-		}
-		rc = msm_cpp_buffer_ops(cpp_dev, ioctl_cmd, idx,
-			&dup_buff_mgr_info);
+		rc = msm_cpp_buffer_ops(cpp_dev, VIDIOC_MSM_BUF_MNGR_GET_BUF,
+			0x0, &dup_buff_mgr_info);
 		if (rc < 0) {
 			rc = -EAGAIN;
 			pr_debug("%s: get_buf err rc:%d,  index %d\n",
@@ -3632,7 +3612,6 @@ STREAM_BUFF_END:
 	case VIDIOC_MSM_CPP_POP_STREAM_BUFFER: {
 		struct msm_buf_mngr_info buff_mgr_info;
 		struct msm_cpp_frame_info_t frame_info;
-		uint32_t ioctl_cmd, idx;
 
 		if (ioctl_ptr->ioctl_ptr == NULL ||
 			(ioctl_ptr->len !=
@@ -3653,18 +3632,8 @@ STREAM_BUFF_END:
 		buff_mgr_info.stream_id = (frame_info.identity & 0xFFFF);
 		buff_mgr_info.type =
 			MSM_CAMERA_BUF_MNGR_BUF_PLANAR;
-		if (IS_DEFAULT_OUTPUT_BUF_INDEX(
-			frame_info.output_buffer_info[0].index)) {
-			ioctl_cmd = VIDIOC_MSM_BUF_MNGR_GET_BUF;
-			idx = 0x0;
-		} else {
-			ioctl_cmd = VIDIOC_MSM_BUF_MNGR_IOCTL_CMD;
-			idx = MSM_CAMERA_BUF_MNGR_IOCTL_ID_GET_BUF_BY_IDX;
-			buff_mgr_info.index =
-				frame_info.output_buffer_info[0].index;
-		}
-		rc = msm_cpp_buffer_ops(cpp_dev, ioctl_cmd, idx,
-			&buff_mgr_info);
+		rc = msm_cpp_buffer_ops(cpp_dev, VIDIOC_MSM_BUF_MNGR_GET_BUF,
+			0x0, &buff_mgr_info);
 		if (rc < 0) {
 			rc = -EAGAIN;
 			pr_err_ratelimited("POP: get_buf err rc:%d, index %d\n",
