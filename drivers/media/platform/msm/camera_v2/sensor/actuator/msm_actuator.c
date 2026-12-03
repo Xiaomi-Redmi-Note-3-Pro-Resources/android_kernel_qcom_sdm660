@@ -147,6 +147,41 @@ static void msm_actuator_parse_i2c_params(struct msm_actuator_ctrl_t *a_ctrl,
 				i2c_byte1 = (value & 0xFF00) >> 8;
 				i2c_byte2 = value & 0xFF;
 			}
+		} else if (write_arr[i].reg_write_type ==
+				MSM_ACTUATOR_WRITE_DAC_DW9718S ||
+			write_arr[i].reg_write_type ==
+				MSM_ACTUATOR_WRITE_DAC_DW9761B) {
+			/* as WRITE_DAC, but the high byte goes first */
+			value = (next_lens_position <<
+				write_arr[i].data_shift) |
+				((hw_dword & write_arr[i].hw_mask) >>
+				write_arr[i].hw_shift);
+
+			if (write_arr[i].reg_addr != 0xFFFF) {
+				i2c_byte1 = write_arr[i].reg_addr;
+				i2c_byte2 = value;
+				if (size != (i+1)) {
+					i2c_byte2 = (value & 0xFF00) >> 8;
+					if (a_ctrl->i2c_tbl_index >
+						a_ctrl->total_steps) {
+						pr_err("failed:i2c table index out of bound\n");
+						break;
+					}
+					i2c_tbl[a_ctrl->i2c_tbl_index].
+						reg_addr = i2c_byte1;
+					i2c_tbl[a_ctrl->i2c_tbl_index].
+						reg_data = i2c_byte2;
+					i2c_tbl[a_ctrl->i2c_tbl_index].
+						delay = 0;
+					a_ctrl->i2c_tbl_index++;
+					i++;
+					i2c_byte1 = write_arr[i].reg_addr;
+					i2c_byte2 = value & 0xFF;
+				}
+			} else {
+				i2c_byte1 = (value & 0xFF00) >> 8;
+				i2c_byte2 = value & 0xFF;
+			}
 		} else {
 			i2c_byte1 = write_arr[i].reg_addr;
 			i2c_byte2 = (hw_dword & write_arr[i].hw_mask) >>
@@ -1127,6 +1162,19 @@ static int32_t msm_actuator_power_down(struct msm_actuator_ctrl_t *a_ctrl)
 					__func__, __LINE__);
 		}
 
+		if (a_ctrl->deinit_settings && a_ctrl->func_tbl &&
+			a_ctrl->func_tbl->actuator_init_focus) {
+			rc = a_ctrl->func_tbl->actuator_init_focus(a_ctrl,
+				a_ctrl->deinit_setting_size,
+				a_ctrl->deinit_settings);
+			if (rc < 0)
+				pr_err("%s:%d deinit write failed\n",
+					__func__, __LINE__);
+		}
+		kfree(a_ctrl->deinit_settings);
+		a_ctrl->deinit_settings = NULL;
+		a_ctrl->deinit_setting_size = 0;
+
 		rc = msm_actuator_vreg_control(a_ctrl, 0);
 		if (rc < 0) {
 			pr_err("%s failed %d\n", __func__, __LINE__);
@@ -1402,6 +1450,32 @@ static int32_t msm_actuator_set_param(struct msm_actuator_ctrl_t *a_ctrl,
 				return -EFAULT;
 			}
 		}
+	}
+
+	kfree(a_ctrl->deinit_settings);
+	a_ctrl->deinit_settings = NULL;
+	a_ctrl->deinit_setting_size = 0;
+	if (set_info->actuator_params.deinit_setting_size &&
+		set_info->actuator_params.deinit_setting_size
+		<= MAX_ACTUATOR_INIT_SET) {
+		a_ctrl->deinit_settings = kmalloc_array(
+			set_info->actuator_params.deinit_setting_size,
+			sizeof(struct reg_settings_t), GFP_KERNEL);
+		if (a_ctrl->deinit_settings == NULL ||
+			copy_from_user(a_ctrl->deinit_settings,
+				(void __user *)
+				set_info->actuator_params.deinit_settings,
+				set_info->actuator_params.deinit_setting_size *
+				sizeof(struct reg_settings_t))) {
+			kfree(a_ctrl->deinit_settings);
+			a_ctrl->deinit_settings = NULL;
+			kfree(a_ctrl->i2c_reg_tbl);
+			a_ctrl->i2c_reg_tbl = NULL;
+			pr_err("Error copying deinit_settings\n");
+			return -EFAULT;
+		}
+		a_ctrl->deinit_setting_size =
+			set_info->actuator_params.deinit_setting_size;
 	}
 
 	/* Park lens data */
@@ -1698,6 +1772,17 @@ static long msm_actuator_subdev_do_ioctl(
 				compat_ptr(
 				u32->cfg.set_info.actuator_params
 				.init_settings);
+
+			actuator_data.cfg.set_info.actuator_params
+				.deinit_setting_size =
+				u32->cfg.set_info.actuator_params
+				.deinit_setting_size;
+
+			actuator_data.cfg.set_info.actuator_params
+				.deinit_settings =
+				compat_ptr(
+				u32->cfg.set_info.actuator_params
+				.deinit_settings);
 
 			actuator_data.cfg.set_info.af_tuning_params
 				.initial_code =

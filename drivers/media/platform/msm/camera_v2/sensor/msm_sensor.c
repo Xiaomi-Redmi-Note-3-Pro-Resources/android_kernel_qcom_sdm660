@@ -526,7 +526,6 @@ static int msm_sensor_config32(struct msm_sensor_ctrl_t *s_ctrl,
 		struct msm_camera_i2c_read_config *read_config_ptr = NULL;
 		uint16_t local_data = 0;
 		uint16_t orig_slave_addr = 0, read_slave_addr = 0;
-		uint16_t orig_addr_type = 0, read_addr_type = 0;
 
 		if (s_ctrl->is_csid_tg_mode)
 			goto DONE;
@@ -543,7 +542,6 @@ static int msm_sensor_config32(struct msm_sensor_ctrl_t *s_ctrl,
 			break;
 		}
 		read_slave_addr = read_config.slave_addr;
-		read_addr_type = read_config.addr_type;
 
 		CDBG("%s:CFG_SLAVE_READ_I2C:", __func__);
 		CDBG("%s:slave_addr=0x%x reg_addr=0x%x, data_type=%d\n",
@@ -569,9 +567,6 @@ static int msm_sensor_config32(struct msm_sensor_ctrl_t *s_ctrl,
 				__func__, orig_slave_addr,
 				read_slave_addr >> 1);
 
-		orig_addr_type = s_ctrl->sensor_i2c_client->addr_type;
-		s_ctrl->sensor_i2c_client->addr_type = read_addr_type;
-
 		rc = s_ctrl->sensor_i2c_client->i2c_func_tbl->i2c_read(
 				s_ctrl->sensor_i2c_client,
 				read_config.reg_addr,
@@ -583,7 +578,6 @@ static int msm_sensor_config32(struct msm_sensor_ctrl_t *s_ctrl,
 			s_ctrl->sensor_i2c_client->client->addr =
 				orig_slave_addr;
 		}
-		s_ctrl->sensor_i2c_client->addr_type = orig_addr_type;
 
 		pr_debug("slave_read %x %x %x\n", read_slave_addr,
 			read_config.reg_addr, local_data);
@@ -1059,7 +1053,6 @@ int msm_sensor_config(struct msm_sensor_ctrl_t *s_ctrl, void *argp)
 		struct msm_camera_i2c_read_config *read_config_ptr = NULL;
 		uint16_t local_data = 0;
 		uint16_t orig_slave_addr = 0, read_slave_addr = 0;
-		uint16_t orig_addr_type = 0, read_addr_type = 0;
 
 		if (s_ctrl->is_csid_tg_mode)
 			goto DONE;
@@ -1074,7 +1067,6 @@ int msm_sensor_config(struct msm_sensor_ctrl_t *s_ctrl, void *argp)
 			break;
 		}
 		read_slave_addr = read_config.slave_addr;
-		read_addr_type = read_config.addr_type;
 		CDBG("%s:CFG_SLAVE_READ_I2C:", __func__);
 		CDBG("%s:slave_addr=0x%x reg_addr=0x%x, data_type=%d\n",
 			__func__, read_config.slave_addr,
@@ -1099,9 +1091,6 @@ int msm_sensor_config(struct msm_sensor_ctrl_t *s_ctrl, void *argp)
 				__func__, orig_slave_addr,
 				read_slave_addr >> 1);
 
-		orig_addr_type = s_ctrl->sensor_i2c_client->addr_type;
-		s_ctrl->sensor_i2c_client->addr_type = read_addr_type;
-
 		rc = s_ctrl->sensor_i2c_client->i2c_func_tbl->i2c_read(
 				s_ctrl->sensor_i2c_client,
 				read_config.reg_addr,
@@ -1113,7 +1102,6 @@ int msm_sensor_config(struct msm_sensor_ctrl_t *s_ctrl, void *argp)
 			s_ctrl->sensor_i2c_client->client->addr =
 				orig_slave_addr;
 		}
-		s_ctrl->sensor_i2c_client->addr_type = orig_addr_type;
 
 		if (rc < 0) {
 			pr_err("%s:%d: i2c_read failed\n", __func__, __LINE__);
@@ -1420,16 +1408,60 @@ DONE:
 	return rc;
 }
 
+#ifdef CONFIG_MACH_XIAOMI_KENZO
+/* what the calibration memory said, see msm_eeprom.c */
+extern uint8_t g_s5k3p3_otp_module_id;
+extern uint8_t g_s5k3p3_otp_vcm_id;
+extern uint8_t g_ov16880_otp_module_id;
+extern uint8_t g_ov5670_otp_module_id;
+extern uint8_t g_s5k5e8_otp_month;
+extern uint8_t g_s5k5e8_otp_day;
+extern uint8_t g_s5k5e8_otp_lens_id;
+#endif
+
 int msm_sensor_check_id(struct msm_sensor_ctrl_t *s_ctrl)
 {
 	int rc;
+#ifdef CONFIG_MACH_XIAOMI_KENZO
+	const char *name = s_ctrl->sensordata->sensor_name;
+	bool fitted = true;
+#endif
 
 	if (s_ctrl->func_tbl->sensor_match_id)
 		rc = s_ctrl->func_tbl->sensor_match_id(s_ctrl);
 	else
 		rc = msm_sensor_match_id(s_ctrl);
-	if (rc < 0)
+	if (rc < 0) {
 		pr_err("%s:%d match id failed rc %d\n", __func__, __LINE__, rc);
+		return rc;
+	}
+#ifdef CONFIG_MACH_XIAOMI_KENZO
+	/* is this sensor entry for the module that is fitted? */
+	if (!strcmp(name, "s5k3p3_omida01"))		/* O-Film */
+		fitted = g_s5k3p3_otp_module_id == 2;
+	else if (!strcmp(name, "s5k3p3_f16s01c"))	/* Sunny */
+		fitted = g_s5k3p3_otp_module_id == 1;
+	else if (!strcmp(name, "s5k3p3_f3p3man"))	/* QTech */
+		fitted = g_s5k3p3_otp_vcm_id != 0;
+	else if (!strcmp(name, "ov16880_f16v01a"))	/* Sunny */
+		fitted = g_ov16880_otp_module_id == 1;
+	else if (!strcmp(name, "ov16880_omida05"))	/* O-Film */
+		fitted = g_ov16880_otp_module_id == 7;
+	else if (!strcmp(name, "ov5670_d5v01g"))	/* Sunny */
+		fitted = g_ov5670_otp_module_id == 1;
+	else if (!strcmp(name, "ov5670_omi5f06"))	/* O-Film */
+		fitted = g_ov5670_otp_module_id == 7;
+	else if (!strcmp(name, "s5k5e8_z5e8yab"))	/* old lens */
+		fitted = g_s5k5e8_otp_lens_id == 0 &&
+			(g_s5k5e8_otp_day == 16 || g_s5k5e8_otp_month != 9);
+	else if (!strcmp(name, "s5k5e8_yx13"))		/* new lens */
+		fitted = g_s5k5e8_otp_lens_id != 0;
+
+	if (!fitted) {
+		pr_info("%s: the fitted module is not %s\n", __func__, name);
+		return -ENODEV;
+	}
+#endif
 	return rc;
 }
 

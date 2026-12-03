@@ -254,6 +254,8 @@ struct csiphy_device {
 	enum snps_csiphy_state snps_state;
 	uint8_t num_clk_irq_registers;
 	uint64_t snps_programmed_data_rate;
+	/* not part of the userspace interface: stays 0 */
+	uint64_t data_rate;
 };
 
 #define VIDIOC_MSM_CSIPHY_RELEASE \

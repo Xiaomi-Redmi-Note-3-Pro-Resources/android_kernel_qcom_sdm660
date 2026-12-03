@@ -1695,6 +1695,79 @@ static long msm_eeprom_subdev_fops_ioctl32(struct file *file, unsigned int cmd,
 
 #endif
 
+#ifdef CONFIG_MACH_XIAOMI_KENZO
+/*
+ * Kenzo ships with camera modules from several makers behind the same sensor
+ * chip. The calibration memory says which one is fitted; msm_sensor_check_id()
+ * rejects the sensor entries of the others. (3.10 kernel_xiaomi_kenzo)
+ */
+uint8_t g_s5k3p3_otp_module_id;
+uint8_t g_s5k3p3_otp_vcm_id;
+uint8_t g_ov16880_otp_module_id;
+uint8_t g_ov5670_otp_module_id;
+uint8_t g_s5k5e8_otp_month;
+uint8_t g_s5k5e8_otp_day;
+uint8_t g_s5k5e8_otp_lens_id;
+
+/* a byte of the memory just read, or 0 if the memory map is shorter */
+static uint8_t kenzo_otp(struct msm_eeprom_ctrl_t *e_ctrl, uint32_t offset)
+{
+	if (offset >= e_ctrl->cal_data.num_data)
+		return 0;
+	return e_ctrl->cal_data.mapdata[offset];
+}
+
+static void s5k3p3_set_otp_module_id(struct msm_eeprom_ctrl_t *e_ctrl)
+{
+	if (kenzo_otp(e_ctrl, 0) != 1)
+		return;
+	g_s5k3p3_otp_module_id = kenzo_otp(e_ctrl, 11);
+	if (g_s5k3p3_otp_module_id == 0x02)
+		return;
+	g_s5k3p3_otp_module_id = kenzo_otp(e_ctrl, 2);
+	if (g_s5k3p3_otp_module_id == 0x0f ||
+		g_s5k3p3_otp_module_id == 0x10 ||
+		g_s5k3p3_otp_module_id == 0x11)
+		g_s5k3p3_otp_vcm_id = kenzo_otp(e_ctrl, 6);
+}
+
+static void ov16880_set_otp_module_id(struct msm_eeprom_ctrl_t *e_ctrl)
+{
+	if (kenzo_otp(e_ctrl, 0) != 1)
+		return;
+	g_ov16880_otp_module_id = kenzo_otp(e_ctrl, 4);
+	if (g_ov16880_otp_module_id != 0x01)
+		g_ov16880_otp_module_id = kenzo_otp(e_ctrl, 12);
+}
+
+static void ov5670_set_otp_module_id(struct msm_eeprom_ctrl_t *e_ctrl)
+{
+	uint8_t flags = kenzo_otp(e_ctrl, 0);
+	int group;
+
+	if ((flags & 0xC0) == 0x40)
+		group = 0;
+	else if ((flags & 0x30) == 0x10)
+		group = 1;
+	else if ((flags & 0x0C) == 0x04)
+		group = 2;
+	else {
+		pr_err("%s: no valid ov5670 calibration group\n", __func__);
+		return;
+	}
+	g_ov5670_otp_module_id = kenzo_otp(e_ctrl, 5 * group + 1);
+}
+
+static void s5k5e8_set_otp_module_id(struct msm_eeprom_ctrl_t *e_ctrl)
+{
+	if (kenzo_otp(e_ctrl, 0) != 1)
+		return;
+	g_s5k5e8_otp_month = kenzo_otp(e_ctrl, 3);
+	g_s5k5e8_otp_day = kenzo_otp(e_ctrl, 4);
+	g_s5k5e8_otp_lens_id = kenzo_otp(e_ctrl, 5);
+}
+#endif
+
 static int msm_eeprom_platform_probe(struct platform_device *pdev)
 {
 	int rc = 0;
@@ -1839,6 +1912,25 @@ static int msm_eeprom_platform_probe(struct platform_device *pdev)
 		for (j = 0; j < e_ctrl->cal_data.num_data; j++)
 			CDBG("memory_data[%d] = 0x%X\n", j,
 				e_ctrl->cal_data.mapdata[j]);
+
+#ifdef CONFIG_MACH_XIAOMI_KENZO
+		if (!eb_info->eeprom_name) {
+			/* nothing to tell apart */
+		} else if (!strcmp(eb_info->eeprom_name, "s5k3p3_omida01") ||
+			!strcmp(eb_info->eeprom_name, "s5k3p3_gt24c64") ||
+			!strcmp(eb_info->eeprom_name, "s5k3p3_f16s01c") ||
+			!strcmp(eb_info->eeprom_name, "s5k3p3_f3p3man")) {
+			s5k3p3_set_otp_module_id(e_ctrl);
+		} else if (!strcmp(eb_info->eeprom_name, "ov16880_f16v01a") ||
+			!strcmp(eb_info->eeprom_name, "ov16880_omida05")) {
+			ov16880_set_otp_module_id(e_ctrl);
+		} else if (!strcmp(eb_info->eeprom_name, "sunny_omi5f06")) {
+			ov5670_set_otp_module_id(e_ctrl);
+		} else if (!strcmp(eb_info->eeprom_name, "s5k5e8_z5e8yab") ||
+			!strcmp(eb_info->eeprom_name, "s5k5e8_yx13")) {
+			s5k5e8_set_otp_module_id(e_ctrl);
+		}
+#endif
 
 		e_ctrl->is_supported |= msm_eeprom_match_crc(&e_ctrl->cal_data);
 
