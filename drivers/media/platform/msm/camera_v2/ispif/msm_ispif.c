@@ -50,9 +50,6 @@
 #define ISPIF_TIMEOUT_ALL_US               1000000
 #define ISPIF_SOF_DEBUG_COUNT                    5
 
-/* 3D Threshold value according guidelines for line width 1280 */
-#define STEREO_DEFAULT_3D_THRESHOLD           0x36
-
 /*
  * Overflows before restarting interface during stereo usecase
  * to give some tolerance for cases when the two sensors sync fails
@@ -69,9 +66,6 @@ static int pix_overflow_error_count[VFE_MAX] = { 0 };
 #define CDBG(fmt, args...)
 #endif
 
-/* Backward interface compatibility for 3D THRESHOLD calculation */
-#define ISPIF_USE_DEFAULT_THRESHOLD (0)
-#define ISPIF_CALCULATE_THRESHOLD (1)
 
 static int msm_ispif_clk_ahb_enable(struct ispif_device *ispif, int enable);
 static int ispif_close_node(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh);
@@ -444,7 +438,6 @@ static int msm_ispif_reset_hw(struct ispif_device *ispif)
 		/* This is set when device is 8974 */
 		ispif->clk_idx = 1;
 	}
-	memset(ispif->stereo_configured, 0, sizeof(ispif->stereo_configured));
 	atomic_set(&ispif->reset_trig[VFE0], 1);
 	/* initiate reset of ISPIF */
 	msm_camera_io_w(ISPIF_RST_CMD_MASK,
@@ -858,29 +851,11 @@ static uint16_t msm_ispif_get_cids_mask_from_cfg(
 	return cids_mask;
 }
 
-static uint16_t msm_ispif_get_right_cids_mask_from_cfg(
-	struct msm_ispif_right_param_entry *entry, int num_cids)
-{
-	int i;
-	uint16_t cids_mask = 0;
-
-	if (WARN_ON(!entry))
-		return cids_mask;
-
-	for (i = 0; i < num_cids && i < MAX_CID_CH_PARAM_ENTRY; i++) {
-		if (entry->cids[i] < CID_MAX)
-			cids_mask |= (1 << entry->cids[i]);
-	}
-
-	return cids_mask;
-}
-
 static int msm_ispif_config(struct ispif_device *ispif,
 	void *data)
 {
 	int rc = 0, i = 0;
 	uint16_t cid_mask = 0;
-	uint16_t cid_right_mask = 0;
 	enum msm_ispif_intftype intftype;
 	enum msm_ispif_vfe_intf vfe_intf;
 	struct msm_ispif_param_data_ext *params =
@@ -937,11 +912,6 @@ static int msm_ispif_config(struct ispif_device *ispif,
 		if (ispif->csid_version >= CSID_VERSION_V30) {
 			msm_ispif_select_clk_mux(ispif, intftype,
 				params->entries[i].csid, vfe_intf);
-			if (intftype == PIX0 && params->stereo_enable &&
-			    params->right_entries[i].csid < CSID_MAX)
-				msm_ispif_select_clk_mux(ispif, PIX1,
-					params->right_entries[i].csid,
-					vfe_intf);
 		}
 
 		rc = msm_ispif_validate_intf_status(ispif, intftype, vfe_intf);
@@ -953,26 +923,11 @@ static int msm_ispif_config(struct ispif_device *ispif,
 
 		msm_ispif_sel_csid_core(ispif, intftype,
 			params->entries[i].csid, vfe_intf);
-		if (intftype == PIX0 && params->stereo_enable &&
-		    params->right_entries[i].csid < CSID_MAX)
-			/* configure right stereo csid */
-			msm_ispif_sel_csid_core(ispif, PIX1,
-				params->right_entries[i].csid, vfe_intf);
 
 		cid_mask = msm_ispif_get_cids_mask_from_cfg(
 				&params->entries[i]);
 		msm_ispif_enable_intf_cids(ispif, intftype,
 			cid_mask, vfe_intf, 1);
-		if (params->stereo_enable)
-			cid_right_mask = msm_ispif_get_right_cids_mask_from_cfg(
-					&params->right_entries[i],
-					params->entries[i].num_cids);
-		else
-			cid_right_mask = 0;
-		if (cid_right_mask && params->stereo_enable)
-			/* configure right stereo cids */
-			msm_ispif_enable_intf_cids(ispif, PIX1,
-				cid_right_mask, vfe_intf, 1);
 		if (params->entries[i].crop_enable)
 			msm_ispif_enable_crop(ispif, intftype, vfe_intf,
 				params->entries[i].crop_start_pixel,
@@ -1003,42 +958,6 @@ static int msm_ispif_config(struct ispif_device *ispif,
 		ISPIF_IRQ_GLOBAL_CLEAR_CMD_ADDR);
 
 	return rc;
-}
-
-static void msm_ispif_config_stereo(struct ispif_device *ispif,
-	struct msm_ispif_param_data_ext *params, int use_line_width)
-{
-	int i;
-	enum msm_ispif_vfe_intf vfe_intf;
-	uint32_t stereo_3d_threshold = STEREO_DEFAULT_3D_THRESHOLD;
-
-	if (params->num > MAX_PARAM_ENTRIES)
-		return;
-
-	for (i = 0; i < params->num; i++) {
-		vfe_intf = params->entries[i].vfe_intf;
-		if (!msm_ispif_is_intf_valid(ispif->csid_version, vfe_intf)) {
-			pr_err("%s: invalid interface type %d\n", __func__,
-				vfe_intf);
-			return;
-		}
-		if (params->entries[i].intftype == PIX0 &&
-			params->stereo_enable &&
-			params->right_entries[i].csid < CSID_MAX &&
-			!ispif->stereo_configured[vfe_intf]) {
-			msm_camera_io_w_mb(0x3,
-				ispif->base + ISPIF_VFE_m_OUTPUT_SEL(vfe_intf));
-			if (use_line_width &&
-				(params->line_width[vfe_intf] > 0))
-				stereo_3d_threshold =
-					(params->line_width[vfe_intf] +
-							2 * 6 - 1) / (2 * 6);
-			msm_camera_io_w_mb(stereo_3d_threshold,
-				ispif->base +
-					ISPIF_VFE_m_3D_THRESHOLD(vfe_intf));
-			ispif->stereo_configured[vfe_intf] = 1;
-		}
-	}
 }
 
 static void msm_ispif_intf_cmd(struct ispif_device *ispif, uint32_t cmd_bits,
@@ -1087,19 +1006,6 @@ static void msm_ispif_intf_cmd(struct ispif_device *ispif, uint32_t cmd_bits,
 				ispif->applied_intf_cmd[vfe_intf].intf_cmd |=
 					(cmd_bits << (vc * 2 + intf_type * 8));
 			}
-			if (intf_type == PIX0 && params->stereo_enable &&
-			    params->right_entries[i].cids[k] < CID_MAX) {
-				cid = params->right_entries[i].cids[k];
-				vc = cid / 4;
-
-				/* fill right stereo command */
-				/* zero 2 bits */
-				ispif->applied_intf_cmd[vfe_intf].intf_cmd &=
-					~(0x3 << (vc * 2 + PIX1 * 8));
-				/* set cmd bits */
-				ispif->applied_intf_cmd[vfe_intf].intf_cmd |=
-					(cmd_bits << (vc * 2 + PIX1 * 8));
-			}
 		}
 		/* cmd for PIX0, PIX1, RDI0, RDI1 */
 		if (ispif->applied_intf_cmd[vfe_intf].intf_cmd != 0xFFFFFFFF)
@@ -1145,17 +1051,6 @@ static int msm_ispif_stop_immediately(struct ispif_device *ispif,
 			&params->entries[i]);
 		msm_ispif_enable_intf_cids(ispif, params->entries[i].intftype,
 			cid_mask, params->entries[i].vfe_intf, 0);
-		if (params->stereo_enable) {
-			ispif->stereo_configured[
-					params->entries[i].vfe_intf] = 0;
-			cid_mask = msm_ispif_get_right_cids_mask_from_cfg(
-					&params->right_entries[i],
-					params->entries[i].num_cids);
-			if (cid_mask)
-				msm_ispif_enable_intf_cids(ispif,
-					params->entries[i].intftype, cid_mask,
-					params->entries[i].vfe_intf, 0);
-		}
 	}
 
 	return rc;
@@ -1179,7 +1074,6 @@ static int msm_ispif_start_frame_boundary(struct ispif_device *ispif,
 		return rc;
 	}
 
-	msm_ispif_config_stereo(ispif, params, ISPIF_USE_DEFAULT_THRESHOLD);
 	msm_ispif_intf_cmd(ispif, ISPIF_INTF_CMD_ENABLE_FRAME_BOUNDARY, params);
 
 	return rc;
@@ -1332,7 +1226,6 @@ static int msm_ispif_stop_frame_boundary(struct ispif_device *ispif,
 {
 	int i, rc = 0;
 	uint16_t cid_mask = 0;
-	uint16_t cid_right_mask = 0;
 	uint32_t intf_addr;
 	enum msm_ispif_vfe_intf vfe_intf;
 	uint32_t stop_flag = 0;
@@ -1369,13 +1262,6 @@ static int msm_ispif_stop_frame_boundary(struct ispif_device *ispif,
 	for (i = 0; i < params->num; i++) {
 		cid_mask =
 			msm_ispif_get_cids_mask_from_cfg(&params->entries[i]);
-		if (params->stereo_enable)
-			cid_right_mask =
-				msm_ispif_get_right_cids_mask_from_cfg(
-						&params->right_entries[i],
-						params->entries[i].num_cids);
-		else
-			cid_right_mask = 0;
 		vfe_intf = params->entries[i].vfe_intf;
 
 		switch (params->entries[i].intftype) {
@@ -1407,26 +1293,10 @@ static int msm_ispif_stop_frame_boundary(struct ispif_device *ispif,
 					ISPIF_TIMEOUT_ALL_US);
 		if (rc < 0)
 			goto end;
-		if (cid_right_mask) {
-			ispif->stereo_configured[
-					params->entries[i].vfe_intf] = 0;
-			intf_addr = ISPIF_VFE_m_PIX_INTF_n_STATUS(vfe_intf, 1);
-			rc = readl_poll_timeout(ispif->base + intf_addr,
-						stop_flag,
-						(stop_flag & 0xF) == 0xF,
-						ISPIF_TIMEOUT_SLEEP_US,
-						ISPIF_TIMEOUT_ALL_US);
-			if (rc < 0)
-				goto end;
-		}
 
 		/* disable CIDs in CID_MASK register */
 		msm_ispif_enable_intf_cids(ispif, params->entries[i].intftype,
 			cid_mask, vfe_intf, 0);
-		if (cid_right_mask)
-			msm_ispif_enable_intf_cids(ispif,
-				params->entries[i].intftype, cid_right_mask,
-				params->entries[i].vfe_intf, 0);
 	}
 
 end:
@@ -1840,10 +1710,6 @@ static long msm_ispif_dispatch_cmd(enum ispif_cfg_type_t cmd,
 		rc = msm_ispif_config2(ispif, params);
 		msm_ispif_io_dump_reg(ispif);
 		break;
-	case ISPIF_CFG_STEREO:
-		msm_ispif_config_stereo(ispif, params,
-						ISPIF_CALCULATE_THRESHOLD);
-		break;
 	default:
 		pr_err("%s: invalid cfg_type\n", __func__);
 		rc = -EINVAL;
@@ -1889,7 +1755,6 @@ static long msm_ispif_cmd(struct v4l2_subdev *sd, void *arg)
 				memcpy(&params.entries[i],
 					&pcdata->params.entries[i],
 					sizeof(struct msm_ispif_params_entry));
-			params.stereo_enable = 0;
 			rc = msm_ispif_dispatch_cmd(pcdata->cfg_type, ispif,
 							&params);
 		}
