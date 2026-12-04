@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Copyright (c) 2014-2016, 2018, The Linux Foundation. All rights reserved.
+ */
+
+&soc {
+	tlmm: pinctrl@1000000 {
+		compatible = "qcom,msm8976-pinctrl";
+		reg = <0x1000000 0x300000>;
+		reg-names = "pinctrl_regs";
+		interrupts-extended = <&wakegic GIC_SPI 208 IRQ_TYPE_LEVEL_HIGH>;
+		gpio-controller;
+		#gpio-cells = <2>;
+		interrupt-controller;
+		#interrupt-cells = <2>;
+		wakeup-parent = <&wakegpio>;
+		irqdomain-map = <100 0 &wakegpio 3 0>,
+				<1 0 &wakegpio 4 0>,
+				<5 0 &wakegpio 5 0>,
+				<9 0 &wakegpio 6 0>,
+				<106 0 &wakegpio 8 0>,
+				<119 0 &wakegpio 9 0>,
+				<133 0 &wakegpio 10 0>,
+				<135 0 &wakegpio 11 0>,
+				<12 0 &wakegpio 12 0>,
+				<13 0 &wakegpio 13 0>,
+				<138 0 &wakegpio 14 0>,
+				<139 0 &wakegpio 15 0>,
+				<140 0 &wakegpio 16 0>,
+				<21 0 &wakegpio 17 0>,
+				<52 0 &wakegpio 18 0>,
+				<25 0 &wakegpio 19 0>,
+				<141 0 &wakegpio 20 0>,
+				<142 0 &wakegpio 21 0>,
+				<28 0 &wakegpio 22 0>,
+				<144 0 &wakegpio 23 0>,
+				<17 0 &wakegpio 24 0>,
+				<33 0 &wakegpio 25 0>,
+				<56 0 &wakegpio 26 0>,
+				<60 0 &wakegpio 27 0>,
+				<38 0 &wakegpio 28 0>,
+				<107 0 &wakegpio 29 0>,
+				<109 0 &wakegpio 30 0>,
+				<45 0 &wakegpio 31 0>,
+				<67 0 &wakegpio 32 0>,
+				<112 0 &wakegpio 33 0>,
+				<113 0 &wakegpio 34 0>,
+				<114 0 &wakegpio 35 0>,
+				<115 0 &wakegpio 36 0>,
+				<68 0 &wakegpio 37 0>,
+				<118 0 &wakegpio 38 0>,
+				<120 0 &wakegpio 39 0>,
+				<121 0 &wakegpio 40 0>,
+				<102 0 &wakegpio 41 0>,
+				<105 0 &wakegpio 50 0>,
+				<130 0 &wakegpio 51 0>,
+				<65 0 &wakegpio 52 0>,
+				<131 0 &wakegpio 53 0>,
+				<39 0 &wakegpio 54 0>,
+				<41 0 &wakegpio 55 0>,
+				<35 0 &wakegpio 56 0>;
+		irqdomain-map-pass-thru = <0 0xff>;
+		irqdomain-map-mask = <0xff 0>;
+
+		pmx-uartconsole {
+			uart_console_active: uart_console_active {
+				mux {
+					pins = "gpio4", "gpio5";
+					function = "blsp_uart2";
+				};
+
+				config {
+					pins = "gpio4", "gpio5";
+					drive-strength = <2>;
+					bias-disable;
+				};
+			};
+
+			uart_console_sleep: uart_console_sleep {
+				mux {
+					pins = "gpio4", "gpio5";
+					function = "blsp_uart2";
+				};
+
+				config {
+					pins = "gpio4", "gpio5";
+					drive-strength = <2>;
+					bias-pull-down;
+				};
+			};
+		};
+	};
+};

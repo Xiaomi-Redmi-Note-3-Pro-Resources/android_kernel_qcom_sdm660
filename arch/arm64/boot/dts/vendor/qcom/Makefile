@@ -451,6 +451,9 @@ sdm630-mtp.dtb \
         sda630-pm660a-qrd-hdk.dtb
 endif
 
+dtb-$(CONFIG_MACH_XIAOMI_KENZO) += msm8956-kenzo-mtp.dtb \
+	msm8956-v1.1-kenzo-mtp.dtb
+
 always		:= $(dtb-y)
 subdir-y	:= $(dts-dirs)
 clean-files    := *.dtb *.dtbo

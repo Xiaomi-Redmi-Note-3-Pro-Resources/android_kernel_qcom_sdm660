@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+/dts-v1/;
+
+#include "msm8956.dtsi"
+#include "msm8956-kenzo-memory.dtsi"
+
+/ {
+	model = "Xiaomi Redmi Note 3 (kenzo/kate), MSM8956";
+	compatible = "qcom,msm8956-mtp", "qcom,msm8956", "qcom,mtp";
+	qcom,board-id = <8 0>;
+};
+
+&blsp1_uart2 {
+	status = "ok";
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart_console_sleep>;
+};

@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Copyright (c) 2014-2016, The Linux Foundation. All rights reserved.
+ */
+
+/* Only version-specific overrides belong here; devices go into msm8956.dtsi. */
+#include "msm8956.dtsi"
+
+/ {
+	model = "Qualcomm Technologies, Inc. MSM 8956v1.1";
+	qcom,msm-id = <266 0x10001>;
+};
+
+&clock_gcc {
+	compatible = "qcom,gcc-msm8976-v1.1";
+};
