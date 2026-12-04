@@ -1,0 +1,642 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Sensor zones of the msm-4.9 msm8956 devicetree. Frequency limits follow with
+ * CPU scaling, GPU entries with the GPU and modem entries with the modem.
+ */
+
+&soc {
+	qcom,cpu-isolation {
+		compatible = "qcom,cpu-isolate";
+
+		cpu0_isolate: cpu0-isolate {
+			qcom,cpu = <&CPU0>;
+			#cooling-cells = <2>;
+		};
+
+		cpu1_isolate: cpu1-isolate {
+			qcom,cpu = <&CPU1>;
+			#cooling-cells = <2>;
+		};
+
+		cpu2_isolate: cpu2-isolate {
+			qcom,cpu = <&CPU2>;
+			#cooling-cells = <2>;
+		};
+
+		cpu3_isolate: cpu3-isolate {
+			qcom,cpu = <&CPU3>;
+			#cooling-cells = <2>;
+		};
+
+		cpu4_isolate: cpu4-isolate {
+			qcom,cpu = <&CPU4>;
+			#cooling-cells = <2>;
+		};
+
+		cpu5_isolate: cpu5-isolate {
+			qcom,cpu = <&CPU5>;
+			#cooling-cells = <2>;
+		};
+
+		cpu6_isolate: cpu6-isolate {
+			qcom,cpu = <&CPU6>;
+			#cooling-cells = <2>;
+		};
+
+		cpu7_isolate: cpu7-isolate {
+			qcom,cpu = <&CPU7>;
+			#cooling-cells = <2>;
+		};
+	};
+
+	thermal_zones: thermal-zones {};
+};
+
+&thermal_zones {
+	aoss0-usr {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "user_space";
+		thermal-sensors = <&tsens0 0>;
+		wake-capable-sensor;
+		trips {
+			aoss0_usr_active_config0: active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	mdm-core-usr {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "user_space";
+		thermal-sensors = <&tsens0 1>;
+		wake-capable-sensor;
+		trips {
+			mdm_core_usr_active_config0: active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	qdsp-usr {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "user_space";
+		thermal-sensors = <&tsens0 2>;
+		wake-capable-sensor;
+		trips {
+			qdsp_usr_active_config0: active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	camera-usr {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "user_space";
+		thermal-sensors = <&tsens0 3>;
+		wake-capable-sensor;
+		trips {
+			camera_usr_active_config0: active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	apc1-cpu0-usr {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "user_space";
+		thermal-sensors = <&tsens0 4>;
+		wake-capable-sensor;
+		trips {
+			apc1_cpu0_usr_active_config0: active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	apc1-cpu1-usr {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "user_space";
+		thermal-sensors = <&tsens0 5>;
+		wake-capable-sensor;
+		trips {
+			apc1_cpu1_usr_active_config0: active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	apc1-cpu2-usr {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "user_space";
+		thermal-sensors = <&tsens0 6>;
+		wake-capable-sensor;
+		trips {
+			apc1_cpu2_usr_active_config0: active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	apc1-cpu3-usr {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "user_space";
+		thermal-sensors = <&tsens0 7>;
+		wake-capable-sensor;
+		trips {
+			apc1_cpu3_usr_active_config0: active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	apc1-l2-usr {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "user_space";
+		thermal-sensors = <&tsens0 8>;
+		wake-capable-sensor;
+		trips {
+			apc1_l2_usr_active_config0: active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	cpuss0-usr {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "user_space";
+		thermal-sensors = <&tsens0 9>;
+		wake-capable-sensor;
+		trips {
+			cpuss0_usr_active_config0: active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	gpu-usr {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "user_space";
+		thermal-sensors = <&tsens0 10>;
+		wake-capable-sensor;
+		trips {
+			gpu_usr_active_config0: active-config0 {
+				temperature = <125000>;
+				hysteresis = <1000>;
+				type = "passive";
+			};
+		};
+	};
+
+	gpu-step {
+		polling-delay-passive = <250>;
+		polling-delay = <0>;
+		thermal-governor = "step_wise";
+		thermal-sensors = <&tsens0 10>;
+		wake-capable-sensor;
+		trips {
+			gpu_step_gpu_step_trip: gpu-step-trip {
+				temperature = <95000>;
+				hysteresis = <0>;
+				type = "passive";
+			};
+		};
+	};
+
+	hexa-cpu-max-step {
+		polling-delay-passive = <50>;
+		polling-delay = <100>;
+		thermal-governor = "step_wise";
+		wake-capable-sensor;
+		trips {
+			hexa_cpu_max_step_cpu_trip: cpu-trip {
+				temperature = <85000>;
+				hysteresis = <0>;
+				type = "passive";
+			};
+		};
+	};
+
+	pop-mem-step {
+		polling-delay-passive = <250>;
+		polling-delay = <0>;
+		thermal-governor = "step_wise";
+		thermal-sensors = <&tsens0 2>;
+		wake-capable-sensor;
+		trips {
+			pop_mem_step_pop_trip: pop-trip {
+				temperature = <70000>;
+				hysteresis = <0>;
+				type = "passive";
+			};
+		};
+	};
+
+	apc1-cpu0-step {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "step_wise";
+		thermal-sensors = <&tsens0 4>;
+		wake-capable-sensor;
+		trips {
+			apc1_cpu0_step_apc1_cpu0_trip: apc1-cpu0-trip {
+				temperature = <105000>;
+				hysteresis = <15000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cpu4_cdev {
+				trip = <&apc1_cpu0_step_apc1_cpu0_trip>;
+				cooling-device = <&cpu4_isolate 1 1>;
+			};
+		};
+	};
+
+	apc1-cpu1-step {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "step_wise";
+		thermal-sensors = <&tsens0 5>;
+		wake-capable-sensor;
+		trips {
+			apc1_cpu1_step_apc1_cpu1_trip: apc1-cpu1-trip {
+				temperature = <105000>;
+				hysteresis = <15000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cpu5_cdev {
+				trip = <&apc1_cpu1_step_apc1_cpu1_trip>;
+				cooling-device = <&cpu5_isolate 1 1>;
+			};
+		};
+	};
+
+	apc1-cpu2-step {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "step_wise";
+		thermal-sensors = <&tsens0 6>;
+		wake-capable-sensor;
+		trips {
+			apc1_cpu2_step_apc1_cpu2_trip: apc1-cpu2-trip {
+				temperature = <105000>;
+				hysteresis = <15000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cpu6_cdev {
+				trip = <&apc1_cpu2_step_apc1_cpu2_trip>;
+				cooling-device = <&cpu6_isolate 1 1>;
+			};
+		};
+	};
+
+	apc1-cpu3-step {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "step_wise";
+		thermal-sensors = <&tsens0 7>;
+		wake-capable-sensor;
+		trips {
+			apc1_cpu3_step_apc1_cpu3_trip: apc1-cpu3-trip {
+				temperature = <105000>;
+				hysteresis = <15000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cpu7_cdev {
+				trip = <&apc1_cpu3_step_apc1_cpu3_trip>;
+				cooling-device = <&cpu7_isolate 1 1>;
+			};
+		};
+	};
+
+	cpuss0-step {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "step_wise";
+		thermal-sensors = <&tsens0 9>;
+		wake-capable-sensor;
+		trips {
+			cpuss0_step_cpuss0_step_trip: cpuss0-step-trip {
+				temperature = <105000>;
+				hysteresis = <15000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cpu0_cdev {
+				trip = <&cpuss0_step_cpuss0_step_trip>;
+				cooling-device = <&cpu0_isolate 1 1>;
+			};
+
+			cpu1_cdev {
+				trip = <&cpuss0_step_cpuss0_step_trip>;
+				cooling-device = <&cpu1_isolate 1 1>;
+			};
+
+			cpu2_cdev {
+				trip = <&cpuss0_step_cpuss0_step_trip>;
+				cooling-device = <&cpu2_isolate 1 1>;
+			};
+
+			cpu3_cdev {
+				trip = <&cpuss0_step_cpuss0_step_trip>;
+				cooling-device = <&cpu3_isolate 1 1>;
+			};
+		};
+	};
+
+	aoss0-lowf {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "low_limits_floor";
+		thermal-sensors = <&tsens0 0>;
+		wake-capable-sensor;
+		tracks-low;
+		trips {
+			aoss0_lowf_aoss_trip: aoss-trip {
+				temperature = <5000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cx_vdd_cdev {
+				trip = <&aoss0_lowf_aoss_trip>;
+				cooling-device = <&pm8950_cx_cdev 0 0>;
+			};
+		};
+	};
+
+	mdm-core-lowf {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "low_limits_floor";
+		thermal-sensors = <&tsens0 1>;
+		wake-capable-sensor;
+		tracks-low;
+		trips {
+			mdm_core_lowf_mdm_core_trip: mdm-core-trip {
+				temperature = <5000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cx_vdd_cdev {
+				trip = <&mdm_core_lowf_mdm_core_trip>;
+				cooling-device = <&pm8950_cx_cdev 0 0>;
+			};
+		};
+	};
+
+	qdsp-lowf {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "low_limits_floor";
+		thermal-sensors = <&tsens0 2>;
+		wake-capable-sensor;
+		tracks-low;
+		trips {
+			qdsp_lowf_qdsp_trip: qdsp-trip {
+				temperature = <5000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cx_vdd_cdev {
+				trip = <&qdsp_lowf_qdsp_trip>;
+				cooling-device = <&pm8950_cx_cdev 0 0>;
+			};
+		};
+	};
+
+	camera-lowf {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "low_limits_floor";
+		thermal-sensors = <&tsens0 3>;
+		wake-capable-sensor;
+		tracks-low;
+		trips {
+			camera_lowf_camera_trip: camera-trip {
+				temperature = <5000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cx_vdd_cdev {
+				trip = <&camera_lowf_camera_trip>;
+				cooling-device = <&pm8950_cx_cdev 0 0>;
+			};
+		};
+	};
+
+	apc1-cpu0-lowf {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "low_limits_floor";
+		thermal-sensors = <&tsens0 4>;
+		wake-capable-sensor;
+		tracks-low;
+		trips {
+			apc1_cpu0_lowf_apc1_cpu0_trip: apc1-cpu0-trip {
+				temperature = <5000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cx_vdd_cdev {
+				trip = <&apc1_cpu0_lowf_apc1_cpu0_trip>;
+				cooling-device = <&pm8950_cx_cdev 0 0>;
+			};
+		};
+	};
+
+	apc1-cpu1-lowf {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "low_limits_floor";
+		thermal-sensors = <&tsens0 5>;
+		wake-capable-sensor;
+		tracks-low;
+		trips {
+			apc1_cpu1_lowf_apc1_cpu1_trip: apc1-cpu1-trip {
+				temperature = <5000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cx_vdd_cdev {
+				trip = <&apc1_cpu1_lowf_apc1_cpu1_trip>;
+				cooling-device = <&pm8950_cx_cdev 0 0>;
+			};
+		};
+	};
+
+	apc1-cpu2-lowf {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "low_limits_floor";
+		thermal-sensors = <&tsens0 6>;
+		wake-capable-sensor;
+		tracks-low;
+		trips {
+			apc1_cpu2_lowf_apc1_cpu2_trip: apc1-cpu2-trip {
+				temperature = <5000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cx_vdd_cdev {
+				trip = <&apc1_cpu2_lowf_apc1_cpu2_trip>;
+				cooling-device = <&pm8950_cx_cdev 0 0>;
+			};
+		};
+	};
+
+	apc1-cpu3-lowf {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "low_limits_floor";
+		thermal-sensors = <&tsens0 7>;
+		wake-capable-sensor;
+		tracks-low;
+		trips {
+			apc1_cpu3_lowf_apc1_cpu3_trip: apc1-cpu3-trip {
+				temperature = <5000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cx_vdd_cdev {
+				trip = <&apc1_cpu3_lowf_apc1_cpu3_trip>;
+				cooling-device = <&pm8950_cx_cdev 0 0>;
+			};
+		};
+	};
+
+	apc1-l2-lowf {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "low_limits_floor";
+		thermal-sensors = <&tsens0 8>;
+		wake-capable-sensor;
+		tracks-low;
+		trips {
+			apc1_l2_lowf_apc1_l2_trip: apc1-l2-trip {
+				temperature = <5000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cx_vdd_cdev {
+				trip = <&apc1_l2_lowf_apc1_l2_trip>;
+				cooling-device = <&pm8950_cx_cdev 0 0>;
+			};
+		};
+	};
+
+	cpuss0-lowf {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "low_limits_floor";
+		thermal-sensors = <&tsens0 9>;
+		wake-capable-sensor;
+		tracks-low;
+		trips {
+			cpuss0_lowf_cpuss0_lowf_trip: cpuss0-lowf-trip {
+				temperature = <5000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cx_vdd_cdev {
+				trip = <&cpuss0_lowf_cpuss0_lowf_trip>;
+				cooling-device = <&pm8950_cx_cdev 0 0>;
+			};
+		};
+	};
+
+	gpu-lowf {
+		polling-delay-passive = <0>;
+		polling-delay = <0>;
+		thermal-governor = "low_limits_floor";
+		thermal-sensors = <&tsens0 10>;
+		wake-capable-sensor;
+		tracks-low;
+		trips {
+			gpu_lowf_gpu_lowf_trip: gpu-lowf-trip {
+				temperature = <5000>;
+				hysteresis = <5000>;
+				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cx_vdd_cdev {
+				trip = <&gpu_lowf_gpu_lowf_trip>;
+				cooling-device = <&pm8950_cx_cdev 0 0>;
+			};
+		};
+	};
+};

@@ -683,3 +683,4 @@
 #include "msm8956-ion.dtsi"
 #include "pm8950.dtsi"
 #include "pmi8950.dtsi"
+#include "msm8956-thermal.dtsi"
