@@ -427,7 +427,6 @@ static int msm_cpufreq_probe(struct platform_device *pdev)
 			c = cpu_clk[cpu-1];
 		cpu_clk[cpu] = c;
 	}
-	hotplug_ready = true;
 
 	/* Use per-policy governor tunable for some targets */
 	if (of_property_read_bool(dev->of_node, "qcom,governor-per-policy"))
@@ -484,10 +483,15 @@ out_register:
 		return ret;
 
 	ret = cpufreq_register_driver(&msm_cpufreq_driver);
-	if (ret)
+	if (ret) {
 		unregister_pm_notifier(&msm_cpufreq_pm_notifier);
+		return ret;
+	}
 
-	return ret;
+	/* a failed probe frees the clocks that the hotplug callbacks use */
+	hotplug_ready = true;
+
+	return 0;
 }
 
 static const struct of_device_id msm_cpufreq_match_table[] = {
