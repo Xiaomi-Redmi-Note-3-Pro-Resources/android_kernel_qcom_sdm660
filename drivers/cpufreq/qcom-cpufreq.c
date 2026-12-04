@@ -305,10 +305,15 @@ static struct freq_attr *msm_freq_attr[] = {
 static void msm_cpufreq_ready(struct cpufreq_policy *policy)
 {
 	struct device_node *np;
-	unsigned int cpu = policy->cpu;
+	unsigned int cpu = policy->cpu, other;
 
-	if (cdev[cpu])
-		return;
+	/*
+	 * One cooling device per policy. This runs again when a policy starts
+	 * anew, maybe under another of its CPUs.
+	 */
+	for_each_cpu(other, policy->related_cpus)
+		if (cdev[other])
+			return;
 
 	np = of_cpu_device_node_get(cpu);
 	if (WARN_ON(!np))
