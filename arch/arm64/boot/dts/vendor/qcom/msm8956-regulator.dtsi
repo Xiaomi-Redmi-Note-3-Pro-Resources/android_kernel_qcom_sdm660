@@ -569,3 +569,71 @@
 		};
 	};
 };
+
+/* SPM controlled regulators: the supplies of the two CPU clusters */
+&spmi_bus {
+	qcom,pm8950@1 {
+		/* Cortex-A53 cluster and CCI */
+		pm8950_s5: spm-regulator@2000 {
+			compatible = "qcom,spm-regulator";
+			reg = <0x2000 0x100>;
+			regulator-name = "pm8950_s5";
+			regulator-min-microvolt = <500000>;
+			regulator-max-microvolt = <1165000>;
+			qcom,cpu-num = <0>;
+		};
+	};
+
+	qcom,pm8004@5 {
+		/* Cortex-A72 cluster */
+		pm8004_s2: spm-regulator@1700 {
+			compatible = "qcom,spm-regulator";
+			reg = <0x1700 0x100>;
+			regulator-name = "pm8004_s2";
+			regulator-min-microvolt = <500000>;
+			regulator-max-microvolt = <1165000>;
+			qcom,cpu-num = <4>;
+		};
+	};
+};
+
+/* The L2 power managers, which carry the voltage requests of the SPM regulators */
+&soc {
+	qcom,spm@b1d2000 {
+		compatible = "qcom,spm-v2";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		reg = <0xb1d2000 0x1000>;
+		qcom,name = "system-cci";
+		qcom,saw2-ver-reg = <0xfd0>;
+		qcom,saw2-cfg = <0x14>;
+		qcom,saw2-spm-dly = <0x3c102800>;
+		qcom,saw2-spm-ctl = <0x8>;
+		qcom,cpu-vctl-list = <&CPU0 &CPU1 &CPU2 &CPU3>;
+		qcom,vctl-timeout-us = <500>;
+		qcom,vctl-port = <0x0>;
+		qcom,phase-port = <0x1>;
+		qcom,saw2-pmic-data0 = <0x3030080>;
+		qcom,saw2-pmic-data1 = <0x30000>;
+		qcom,pfm-port = <0x2>;
+	};
+
+	qcom,spm@b012000 {
+		compatible = "qcom,spm-v2";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		reg = <0xb012000 0x1000>, <0xb011210 0x8>;
+		qcom,name = "a72-l2";
+		qcom,saw2-ver-reg = <0xfd0>;
+		qcom,saw2-cfg = <0x14>;
+		qcom,saw2-spm-dly = <0x3c11840a>;
+		qcom,saw2-spm-ctl = <0x8>;
+		qcom,cpu-vctl-list = <&CPU4 &CPU5 &CPU6 &CPU7>;
+		qcom,vctl-timeout-us = <500>;
+		qcom,vctl-port = <0x0>;
+		qcom,phase-port = <0x1>;
+		qcom,saw2-pmic-data0 = <0x3030080>;
+		qcom,saw2-pmic-data1 = <0x30000>;
+		qcom,pfm-port = <0x2>;
+	};
+};
