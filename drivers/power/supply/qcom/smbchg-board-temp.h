@@ -27,7 +27,8 @@ static inline int smbchg_board_temp_level(int level, int temp)
 	for (i = 0; i < sizeof(step) / sizeof(step[0]); i++) {
 		if (temp >= step[i])
 			rising = i + 1;
-		if (temp > step[i] - BOARD_TEMP_HYSTERESIS)
+		/* msm-4.19 reads whole degrees, rounded down: hold at the release one */
+		if (temp >= step[i] - BOARD_TEMP_HYSTERESIS)
 			held = i + 1;
 	}
 

@@ -204,7 +204,7 @@ struct smbchg_chip {
 	unsigned int			thermal_levels;
 	unsigned int			therm_lvl_sel;
 	unsigned int			*thermal_mitigation;
-	struct qpnp_vadc_chip		*board_vadc;
+	struct iio_channel		*board_ntc;
 	struct delayed_work		board_temp_work;
 	int				board_temp_level;
 
@@ -4485,20 +4485,18 @@ static void smbchg_board_temp_work(struct work_struct *work)
 	struct smbchg_chip *chip = container_of(to_delayed_work(work),
 			struct smbchg_chip, board_temp_work);
 	bool charger = chip->usb_present;
-	struct qpnp_vadc_result result;
-	int level = 0, rc;
+	int level = 0, temp, rc;
 
 	if (charger) {
 		level = chip->board_temp_level;
-		rc = qpnp_vadc_read(chip->board_vadc, P_MUX4_1_1, &result);
-		if (rc) {
+		rc = iio_read_channel_processed(chip->board_ntc, &temp);
+		if (rc < 0) {
 			pr_err_ratelimited("Couldn't read board temp rc=%d\n", rc);
 		} else {
-			level = smbchg_board_temp_level(level,
-					(int)result.physical);
+			level = smbchg_board_temp_level(level, temp);
 			if (level != chip->board_temp_level)
 				pr_info("board at %d mdegC, charge limit level %d\n",
-						(int)result.physical, level);
+						temp, level);
 		}
 	}
 
@@ -4515,7 +4513,7 @@ static void smbchg_board_temp_work(struct work_struct *work)
 
 static void smbchg_board_temp_check(struct smbchg_chip *chip)
 {
-	if (chip->board_vadc)
+	if (chip->board_ntc)
 		mod_delayed_work(system_power_efficient_wq,
 				&chip->board_temp_work, 0);
 }
@@ -4523,16 +4521,17 @@ static void smbchg_board_temp_check(struct smbchg_chip *chip)
 /* The thermistor on the board, biased from its own LDO */
 static int smbchg_board_temp_init(struct smbchg_chip *chip)
 {
-	struct qpnp_vadc_chip *vadc;
+	struct iio_channel *chan;
 	struct regulator *vdd;
 	int rc;
 
-	if (!of_find_property(chip->dev->of_node, "qcom,board_ntc-vadc", NULL))
+	if (of_property_match_string(chip->dev->of_node, "io-channel-names",
+			"board_ntc") < 0)
 		return 0;
 
-	vadc = qpnp_get_vadc(chip->dev, "board_ntc");
-	if (IS_ERR(vadc)) {
-		rc = PTR_ERR(vadc);
+	chan = devm_iio_channel_get(chip->dev, "board_ntc");
+	if (IS_ERR(chan)) {
+		rc = PTR_ERR(chan);
 		goto fail;
 	}
 
@@ -4546,7 +4545,7 @@ static int smbchg_board_temp_init(struct smbchg_chip *chip)
 	if (rc)
 		goto fail;
 
-	chip->board_vadc = vadc;
+	chip->board_ntc = chan;
 	return 0;
 
 fail:
@@ -7998,9 +7997,6 @@ static int smbchg_probe(struct platform_device *pdev)
 	}
 
 	chip->dev = &pdev->dev;
-	rc = smbchg_board_temp_init(chip);
-	if (rc)
-		return rc;
 
 	chip->vchg_vadc_chan = iio_channel_get(&pdev->dev, "vchg_sns");
 	if (IS_ERR(chip->vchg_vadc_chan)) {
@@ -8011,6 +8007,10 @@ static int smbchg_probe(struct platform_device *pdev)
 		dev_err(&pdev->dev, "vchg_sns channel is not available\n");
 		chip->vchg_vadc_chan = NULL;
 	}
+
+	rc = smbchg_board_temp_init(chip);
+	if (rc)
+		return rc;
 
 	chip->fcc_votable = create_votable("BATT_FCC",
 			VOTE_MIN,
