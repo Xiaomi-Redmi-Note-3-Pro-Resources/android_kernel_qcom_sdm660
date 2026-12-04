@@ -220,6 +220,24 @@ config ARCH_MSM8937
 	  wish to build a kernel that runs on this chipset, say 'N' here.
 
 
+config ARCH_MSM8976
+	bool "Enable Support for Qualcomm Technologies Inc. MSM8976"
+	depends on ARCH_QCOM
+	select CPU_FREQ_QCOM
+	select COMMON_CLK
+	select COMMON_CLK_QCOM
+	select QCOM_GDSC
+	help
+	  This enables support for the MSM8976 and MSM8956 chipsets. If you
+	  do not wish to build a kernel that runs on them, say 'N' here.
+
+config MACH_XIAOMI_KENZO
+	bool "Xiaomi Redmi Note 3 (kenzo) and Special Edition (kate)"
+	depends on ARCH_MSM8976
+	help
+	  Build the device trees for the Xiaomi Redmi Note 3 (Snapdragon) and
+	  Redmi Note 3 Special Edition (MSM8956).
+
 config ARCH_SDM630
 	bool "Enable Support for Qualcomm Technologies, Inc. SDM630"
 	depends on ARCH_QCOM
