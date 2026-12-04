@@ -508,7 +508,7 @@
 		#thermal-sensor-cells = <1>;
 	};
 
-	/* peripheral mode only, until the charger driver reports cables */
+	/* peripheral mode only; the charger reports the cable */
 	usb_otg: usb@78db000 {
 		compatible = "qcom,hsusb-otg";
 		reg = <0x78db000 0x400>, <0x6c000 0x200>;
@@ -518,6 +518,7 @@
 			     <GIC_SPI 140 IRQ_TYPE_LEVEL_HIGH>;
 		interrupt-names = "core_irq", "async_irq";
 
+		extcon = <&smbcharger>;
 		hsusb_vdd_dig-supply = <&pm8950_s6_level>;
 		HSUSB_1p8-supply = <&pm8950_l7>;
 		HSUSB_3p3-supply = <&pm8950_l13>;
@@ -529,7 +530,7 @@
 			<0x73 0x80 0x38 0x81 0x1b 0x82 0xffffffff>;
 		qcom,hsusb-otg-phy-type = <3>; /* SNPS Femto PHY */
 		qcom,hsusb-otg-mode = <1>; /* peripheral */
-		qcom,hsusb-otg-otg-control = <3>; /* user */
+		qcom,hsusb-otg-otg-control = <2>; /* PMIC */
 		qcom,dp-manual-pullup;
 		qcom,boost-sysclk-with-streaming;
 		qcom,axi-prefetch-enable;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * PMI8950 on MSM8956/MSM8976, from the msm-4.9 devicetree. The charger, fuel
- * gauge, LEDs, backlight and haptics are not described yet.
+ * PMI8950 on MSM8956/MSM8976, from the msm-4.9 devicetree. LEDs, backlight and
+ * haptics are not described yet. The battery profiles are the board's.
  */
 
 #include <dt-bindings/iio/qcom,spmi-vadc.h>
@@ -30,6 +30,198 @@
 				regulator-name = "pon_spare_reg";
 				qcom,pon-spare-reg-addr = <0x8c>;
 				qcom,pon-spare-reg-bit = <1>;
+			};
+		};
+
+		smbcharger: qcom,qpnp-smbcharger {
+			compatible = "qcom,qpnp-smbcharger";
+			#address-cells = <1>;
+			#size-cells = <1>;
+			#cooling-cells = <2>;
+			qcom,iterm-ma = <150>;
+			qcom,float-voltage-mv = <4400>;
+			qcom,resume-delta-mv = <200>;
+			qcom,chg-inhibit-fg;
+			qcom,rparasitic-uohm = <100000>;
+			qcom,bms-psy-name = "bms";
+			qcom,thermal-mitigation = <2000 1200 800 600 0>;
+			qcom,pmic-revid = <&pmi8950_revid>;
+			qcom,force-aicl-rerun;
+			qcom,aicl-rerun-period-s = <180>;
+			qcom,autoadjust-vfloat;
+			dpdm-supply = <&usb_otg>;
+			qcom,fastchg-current-comp = <900>;
+			qcom,float-voltage-comp = <11>;
+			qcom,charge-unknown-battery;
+			ntc_vdd-supply = <&pm8950_l16>;
+			io-channels = <&pm8950_vadc VADC_P_MUX4_1_1>;
+			io-channel-names = "board_ntc";
+
+			qcom,chgr@1000 {
+				reg = <0x1000 0x100>;
+				interrupts = <0x2 0x10 0x0 0>,
+					     <0x2 0x10 0x1 0>,
+					     <0x2 0x10 0x2 0>,
+					     <0x2 0x10 0x3 0>,
+					     <0x2 0x10 0x4 0>,
+					     <0x2 0x10 0x5 0>,
+					     <0x2 0x10 0x6 0>,
+					     <0x2 0x10 0x7 0>;
+				interrupt-names = "chg-error",
+					"chg-inhibit",
+					"chg-prechg-sft",
+					"chg-complete-chg-sft",
+					"chg-p2f-thr",
+					"chg-rechg-thr",
+					"chg-taper-thr",
+					"chg-tcc-thr";
+			};
+
+			qcom,otg@1100 {
+				reg = <0x1100 0x100>;
+				interrupts = <0x2 0x11 0x0 0>,
+					     <0x2 0x11 0x1 0>,
+					     <0x2 0x11 0x3 0>;
+				interrupt-names = "otg-fail",
+					"otg-oc",
+					"usbid-change";
+			};
+
+			qcom,bat-if@1200 {
+				reg = <0x1200 0x100>;
+				interrupts = <0x2 0x12 0x0 0>,
+					     <0x2 0x12 0x1 0>,
+					     <0x2 0x12 0x2 0>,
+					     <0x2 0x12 0x3 0>,
+					     <0x2 0x12 0x4 0>,
+					     <0x2 0x12 0x5 0>,
+					     <0x2 0x12 0x6 0>,
+					     <0x2 0x12 0x7 0>;
+				interrupt-names = "batt-hot",
+					"batt-warm",
+					"batt-cold",
+					"batt-cool",
+					"batt-ov",
+					"batt-low",
+					"batt-missing",
+					"batt-term-missing";
+			};
+
+			qcom,usb-chgpth@1300 {
+				reg = <0x1300 0x100>;
+				interrupts = <0x2 0x13 0x0 0>,
+					     <0x2 0x13 0x1 0>,
+					     <0x2 0x13 0x2 0>,
+					     <0x2 0x13 0x5 0>;
+				interrupt-names = "usbin-uv",
+					"usbin-ov",
+					"usbin-src-det",
+					"aicl-done";
+			};
+
+			qcom,dc-chgpth@1400 {
+				reg = <0x1400 0x100>;
+				interrupts = <0x2 0x14 0x0 0>,
+					     <0x2 0x14 0x1 0>;
+				interrupt-names = "dcin-uv",
+					"dcin-ov";
+			};
+
+			qcom,chgr-misc@1600 {
+				reg = <0x1600 0x100>;
+				interrupts = <0x2 0x16 0x0 0>,
+					     <0x2 0x16 0x1 0>,
+					     <0x2 0x16 0x2 0>,
+					     <0x2 0x16 0x3 0>,
+					     <0x2 0x16 0x4 0>,
+					     <0x2 0x16 0x5 0>;
+				interrupt-names = "power-ok",
+					"temp-shutdown",
+					"wdog-timeout",
+					"flash-fail",
+					"otst2",
+					"otst3";
+			};
+
+			qcom,smbcharger-boost-otg {
+				regulator-name = "smbcharger_charger_otg";
+			};
+		};
+
+		pmi8950_fg: qcom,fg {
+			compatible = "qcom,qpnp-fg";
+			#address-cells = <1>;
+			#size-cells = <1>;
+			qcom,resume-soc = <99>;
+			status = "okay";
+			qcom,bcl-lm-threshold-ma = <127>;
+			qcom,bcl-mh-threshold-ma = <405>;
+			qcom,fg-iterm-ma = <200>;
+			qcom,fg-chg-iterm-ma = <150>;
+			qcom,pmic-revid = <&pmi8950_revid>;
+			qcom,fg-cutoff-voltage-mv = <3400>;
+			qcom,cycle-counter-en;
+			qcom,capacity-learning-on;
+			qcom,warm-bat-decidegc = <450>;
+			qcom,cool-bat-decidegc = <100>;
+			qcom,hot-bat-decidegc = <540>;
+			qcom,cold-bat-decidegc = <0>;
+			qcom,cold-hot-jeita-hysteresis = <0 10>;
+			qcom,resume-soc-raw = <0xfe>;
+			qcom,fg-delta-soc = <1>;
+			qcom,vbat-estimate-diff-mv = <100>;
+			qcom,thermal-coefficients = [67 85 FC 4A E0 3D];
+
+			qcom,fg-soc@4000 {
+				status = "okay";
+				reg = <0x4000 0x100>;
+				interrupts = <0x2 0x40 0x0 0>,
+					     <0x2 0x40 0x1 0>,
+					     <0x2 0x40 0x2 0>,
+					     <0x2 0x40 0x3 0>,
+					     <0x2 0x40 0x4 0>,
+					     <0x2 0x40 0x5 0>,
+					     <0x2 0x40 0x6 0>;
+				interrupt-names = "high-soc",
+					"low-soc",
+					"full-soc",
+					"empty-soc",
+					"delta-soc",
+					"first-est-done",
+					"update-soc";
+			};
+
+			qcom,fg-batt@4100 {
+				reg = <0x4100 0x100>;
+				interrupts = <0x2 0x41 0x0 0>,
+					     <0x2 0x41 0x1 0>,
+					     <0x2 0x41 0x2 0>,
+					     <0x2 0x41 0x3 0>,
+					     <0x2 0x41 0x4 0>,
+					     <0x2 0x41 0x5 0>,
+					     <0x2 0x41 0x6 0>,
+					     <0x2 0x41 0x7 0>;
+				interrupt-names = "soft-cold",
+					"soft-hot",
+					"vbatt-low",
+					"batt-ided",
+					"batt-id-req",
+					"batt-unknown",
+					"batt-missing",
+					"batt-match";
+			};
+
+			qcom,revid-tp-rev@1f1 {
+				reg = <0x1f1 0x1>;
+			};
+
+			qcom,fg-memif@4400 {
+				status = "okay";
+				reg = <0x4400 0x100>;
+				interrupts = <0x2 0x44 0x0 0>,
+					     <0x2 0x44 0x2 0>;
+				interrupt-names = "mem-avail",
+					"data-rcvry-sug";
 			};
 		};
 
