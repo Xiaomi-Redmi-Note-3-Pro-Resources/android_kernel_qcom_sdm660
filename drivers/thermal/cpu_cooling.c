@@ -685,15 +685,17 @@ __cpufreq_cooling_register(struct device_node *np,
 		 cpufreq_cdev->id);
 	cpufreq_cdev->plat_ops = plat_ops;
 
+	/* registering binds the device and may already ask it for a state */
+	cpufreq_cdev->clipped_freq = get_state_freq(cpufreq_cdev, 0);
+	cpufreq_cdev->floor_freq = get_state_freq(cpufreq_cdev,
+					cpufreq_cdev->max_level);
+	cpufreq_cdev->cpufreq_floor_state = cpufreq_cdev->max_level;
+
 	cdev = thermal_of_cooling_device_register(np, dev_name, cpufreq_cdev,
 						  cooling_ops);
 	if (IS_ERR(cdev))
 		goto free_idle_time;
 
-	cpufreq_cdev->clipped_freq = get_state_freq(cpufreq_cdev, 0);
-	cpufreq_cdev->floor_freq = get_state_freq(cpufreq_cdev,
-					cpufreq_cdev->max_level);
-	cpufreq_cdev->cpufreq_floor_state = cpufreq_cdev->max_level;
 	cpufreq_cdev->cdev = cdev;
 
 	mutex_lock(&cooling_list_lock);
@@ -705,6 +707,11 @@ __cpufreq_cooling_register(struct device_node *np,
 	if (first && !cpufreq_cdev->plat_ops)
 		cpufreq_register_notifier(&thermal_cpufreq_notifier_block,
 					  CPUFREQ_POLICY_NOTIFIER);
+
+	/* the notifier could not see a state asked for during registration */
+	if (!cpufreq_cdev->plat_ops && (cpufreq_cdev->cpufreq_state ||
+	    cpufreq_cdev->cpufreq_floor_state != cpufreq_cdev->max_level))
+		cpufreq_update_policy(policy->cpu);
 
 	return cdev;
 
