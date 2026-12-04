@@ -493,6 +493,9 @@ static int cpu8976_mux_determine_rate(struct clk_hw *hw,
 		gpll4 = clk_hw_get_rate(clk_hw_get_parent_by_index(hw,
 							CPU8976_GPLL4));
 
+	/* nor round to a rate above the voltage table, as msm-4.9 never does */
+	req->rate = cpu8976_report_rate(req->rate,
+					mux->rates[mux->num_rates - 1]);
 	if (cpu8976_pick(mux->cluster, req->rate, gpll0, gpll4, &choice))
 		return -EINVAL;
 

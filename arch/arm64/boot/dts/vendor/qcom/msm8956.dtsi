@@ -4,6 +4,7 @@
  */
 
 #include "skeleton64.dtsi"
+#include <dt-bindings/clock/qcom,cpu-8976.h>
 #include <dt-bindings/clock/qcom,gcc-msm8976.h>
 #include <dt-bindings/clock/qcom,rpmcc.h>
 #include <dt-bindings/interrupt-controller/arm-gic.h>
@@ -37,6 +38,40 @@
 	psci {
 		compatible = "arm,psci-1.0";
 		method = "smc";
+	};
+
+	/* msm-4.9 core-cost0 (Cortex-A53) and core-cost1 (Cortex-A72): <kHz power> */
+	energy-costs {
+		CPU_COST_0: core-cost0 {
+			busy-cost-data = <
+				 400000   61
+				 691200  102
+				 806400  155
+				1017600  315
+				1190400  373
+				1305600  449
+				1382400  477
+				1401600  501
+			>;
+		};
+
+		CPU_COST_1: core-cost1 {
+			busy-cost-data = <
+				 400000  245
+				 883200  457
+				 940800  565
+				 998400  566
+				1056000  640
+				1113600  677
+				1190400  695
+				1248000  922
+				1305600  935
+				1382400 1000
+				1612800 1265
+				1747200 1491
+				1804800 1536
+			>;
+		};
 	};
 
 	cpus {
@@ -79,6 +114,9 @@
 			compatible = "arm,cortex-a53", "arm,armv8";
 			reg = <0x0>;
 			enable-method = "psci";
+			capacity-dmips-mhz = <1024>;
+			sched-energy-costs = <&CPU_COST_0>;
+			#cooling-cells = <2>;
 			next-level-cache = <&L2_0>;
 
 			L2_0: l2-cache {
@@ -92,6 +130,9 @@
 			compatible = "arm,cortex-a53", "arm,armv8";
 			reg = <0x1>;
 			enable-method = "psci";
+			capacity-dmips-mhz = <1024>;
+			sched-energy-costs = <&CPU_COST_0>;
+			#cooling-cells = <2>;
 			next-level-cache = <&L2_0>;
 		};
 
@@ -100,6 +141,9 @@
 			compatible = "arm,cortex-a53", "arm,armv8";
 			reg = <0x2>;
 			enable-method = "psci";
+			capacity-dmips-mhz = <1024>;
+			sched-energy-costs = <&CPU_COST_0>;
+			#cooling-cells = <2>;
 			next-level-cache = <&L2_0>;
 		};
 
@@ -108,6 +152,9 @@
 			compatible = "arm,cortex-a53", "arm,armv8";
 			reg = <0x3>;
 			enable-method = "psci";
+			capacity-dmips-mhz = <1024>;
+			sched-energy-costs = <&CPU_COST_0>;
+			#cooling-cells = <2>;
 			next-level-cache = <&L2_0>;
 		};
 
@@ -116,6 +163,9 @@
 			compatible = "arm,cortex-a72", "arm,armv8";
 			reg = <0x100>;
 			enable-method = "psci";
+			capacity-dmips-mhz = <1830>;
+			sched-energy-costs = <&CPU_COST_1>;
+			#cooling-cells = <2>;
 			next-level-cache = <&L2_1>;
 
 			L2_1: l2-cache {
@@ -129,6 +179,9 @@
 			compatible = "arm,cortex-a72", "arm,armv8";
 			reg = <0x101>;
 			enable-method = "psci";
+			capacity-dmips-mhz = <1830>;
+			sched-energy-costs = <&CPU_COST_1>;
+			#cooling-cells = <2>;
 			next-level-cache = <&L2_1>;
 		};
 
@@ -137,6 +190,9 @@
 			compatible = "arm,cortex-a72", "arm,armv8";
 			reg = <0x102>;
 			enable-method = "psci";
+			capacity-dmips-mhz = <1830>;
+			sched-energy-costs = <&CPU_COST_1>;
+			#cooling-cells = <2>;
 			next-level-cache = <&L2_1>;
 		};
 
@@ -145,6 +201,9 @@
 			compatible = "arm,cortex-a72", "arm,armv8";
 			reg = <0x103>;
 			enable-method = "psci";
+			capacity-dmips-mhz = <1830>;
+			sched-energy-costs = <&CPU_COST_1>;
+			#cooling-cells = <2>;
 			next-level-cache = <&L2_1>;
 		};
 	};
@@ -680,6 +739,48 @@
 
 /* CPU and CCI clocks, with the msm-4.9 ramp controller and speed bin tables */
 &soc {
+	msm_cpufreq: qcom,msm-cpufreq {
+		compatible = "qcom,msm-cpufreq";
+		/* one name per cluster: the other CPUs share its clock */
+		clock-names = "l2_clk", "cpu0_clk", "cpu4_clk";
+		clocks = <&clock_cpu CCI_CLK>,
+			 <&clock_cpu A53_CLK>,
+			 <&clock_cpu A72_CLK>;
+
+		qcom,governor-per-policy;
+
+		qcom,cpufreq-table-0 =
+			<  400000 >,
+			<  691200 >,
+			<  806400 >,
+			< 1017600 >,
+			< 1190400 >,
+			< 1305600 >,
+			< 1382400 >,
+			< 1401600 >,
+			< 1440000 >;
+
+		qcom,cpufreq-table-4 =
+			<  400000 >,
+			<  883200 >,
+			<  940800 >,
+			<  998400 >,
+			< 1056000 >,
+			< 1113600 >,
+			< 1190400 >,
+			< 1248000 >,
+			< 1305600 >,
+			< 1382400 >,
+			< 1612800 >,
+			< 1747200 >,
+			< 1804800 >;
+	};
+
+	cpu-pmu {
+		compatible = "arm,armv8-pmuv3";
+		interrupts = <GIC_PPI 7 IRQ_TYPE_LEVEL_HIGH>;
+	};
+
 	clock_cpu: qcom,cpu-clock-8976@b016000 {
 		compatible = "qcom,cpu-clock-8976";
 		reg =   <0xb114000  0x68>,
