@@ -617,6 +617,13 @@ config CLOCK_CPU_SDM
 	 Say Y if you want to support CPU clock scaling using
 	 CPUfreq drivers for dynamic power management.
 
+config CLOCK_CPU_8976
+	bool "MSM8956/76 CPU Clock Controller"
+	depends on COMMON_CLK_QCOM && MSM_GCC_8976
+	help
+	  Support for the CPU and CCI clocks of MSM8956/76. Say Y if you
+	  want to use CPU frequency scaling on these devices.
+
 config SM_GCC_KHAJE
 	tristate "KHAJE Global Clock Controller"
 	depends on COMMON_CLK_QCOM
