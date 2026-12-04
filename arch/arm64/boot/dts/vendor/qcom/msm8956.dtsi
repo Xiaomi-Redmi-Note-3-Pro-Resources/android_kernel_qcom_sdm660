@@ -501,5 +501,6 @@
 
 #include "msm8976-pinctrl.dtsi"
 #include "msm8956-regulator.dtsi"
+#include "msm8956-bus.dtsi"
 #include "pm8950.dtsi"
 #include "pmi8950.dtsi"
