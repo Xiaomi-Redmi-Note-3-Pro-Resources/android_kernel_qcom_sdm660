@@ -245,6 +245,35 @@
 				type = "passive";
 			};
 		};
+
+		cooling-maps {
+			cpu0_cdev {
+				trip = <&hexa_cpu_max_step_cpu_trip>;
+				cooling-device =
+					<&CPU0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+			/* the bootloader keeps two of the four big cores */
+			cpu4_cdev {
+				trip = <&hexa_cpu_max_step_cpu_trip>;
+				cooling-device =
+					<&CPU4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+			cpu5_cdev {
+				trip = <&hexa_cpu_max_step_cpu_trip>;
+				cooling-device =
+					<&CPU5 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+			cpu6_cdev {
+				trip = <&hexa_cpu_max_step_cpu_trip>;
+				cooling-device =
+					<&CPU6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+			cpu7_cdev {
+				trip = <&hexa_cpu_max_step_cpu_trip>;
+				cooling-device =
+					<&CPU7 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+		};
 	};
 
 	pop-mem-step {
@@ -258,6 +287,35 @@
 				temperature = <70000>;
 				hysteresis = <0>;
 				type = "passive";
+			};
+		};
+
+		cooling-maps {
+			cpu0_cdev {
+				trip = <&pop_mem_step_pop_trip>;
+				cooling-device =
+					<&CPU0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+			/* the bootloader keeps two of the four big cores */
+			cpu4_cdev {
+				trip = <&pop_mem_step_pop_trip>;
+				cooling-device =
+					<&CPU4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+			cpu5_cdev {
+				trip = <&pop_mem_step_pop_trip>;
+				cooling-device =
+					<&CPU5 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+			cpu6_cdev {
+				trip = <&pop_mem_step_pop_trip>;
+				cooling-device =
+					<&CPU6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+			cpu7_cdev {
+				trip = <&pop_mem_step_pop_trip>;
+				cooling-device =
+					<&CPU7 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
 			};
 		};
 	};
@@ -403,6 +461,13 @@
 		};
 
 		cooling-maps {
+			cpu0_cdev {
+				trip = <&aoss0_lowf_aoss_trip>;
+				/* a floor of 1017600 kHz on CPU0-3 */
+				cooling-device = <&CPU0 (THERMAL_MAX_LIMIT-3)
+						  (THERMAL_MAX_LIMIT-3)>;
+			};
+
 			cx_vdd_cdev {
 				trip = <&aoss0_lowf_aoss_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
@@ -426,6 +491,13 @@
 		};
 
 		cooling-maps {
+			cpu0_cdev {
+				trip = <&mdm_core_lowf_mdm_core_trip>;
+				/* a floor of 1017600 kHz on CPU0-3 */
+				cooling-device = <&CPU0 (THERMAL_MAX_LIMIT-3)
+						  (THERMAL_MAX_LIMIT-3)>;
+			};
+
 			cx_vdd_cdev {
 				trip = <&mdm_core_lowf_mdm_core_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
@@ -449,6 +521,13 @@
 		};
 
 		cooling-maps {
+			cpu0_cdev {
+				trip = <&qdsp_lowf_qdsp_trip>;
+				/* a floor of 1017600 kHz on CPU0-3 */
+				cooling-device = <&CPU0 (THERMAL_MAX_LIMIT-3)
+						  (THERMAL_MAX_LIMIT-3)>;
+			};
+
 			cx_vdd_cdev {
 				trip = <&qdsp_lowf_qdsp_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
@@ -472,6 +551,13 @@
 		};
 
 		cooling-maps {
+			cpu0_cdev {
+				trip = <&camera_lowf_camera_trip>;
+				/* a floor of 1017600 kHz on CPU0-3 */
+				cooling-device = <&CPU0 (THERMAL_MAX_LIMIT-3)
+						  (THERMAL_MAX_LIMIT-3)>;
+			};
+
 			cx_vdd_cdev {
 				trip = <&camera_lowf_camera_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
@@ -495,6 +581,13 @@
 		};
 
 		cooling-maps {
+			cpu0_cdev {
+				trip = <&apc1_cpu0_lowf_apc1_cpu0_trip>;
+				/* a floor of 1017600 kHz on CPU0-3 */
+				cooling-device = <&CPU0 (THERMAL_MAX_LIMIT-3)
+						  (THERMAL_MAX_LIMIT-3)>;
+			};
+
 			cx_vdd_cdev {
 				trip = <&apc1_cpu0_lowf_apc1_cpu0_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
@@ -518,6 +611,13 @@
 		};
 
 		cooling-maps {
+			cpu0_cdev {
+				trip = <&apc1_cpu1_lowf_apc1_cpu1_trip>;
+				/* a floor of 1017600 kHz on CPU0-3 */
+				cooling-device = <&CPU0 (THERMAL_MAX_LIMIT-3)
+						  (THERMAL_MAX_LIMIT-3)>;
+			};
+
 			cx_vdd_cdev {
 				trip = <&apc1_cpu1_lowf_apc1_cpu1_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
@@ -541,6 +641,13 @@
 		};
 
 		cooling-maps {
+			cpu0_cdev {
+				trip = <&apc1_cpu2_lowf_apc1_cpu2_trip>;
+				/* a floor of 1017600 kHz on CPU0-3 */
+				cooling-device = <&CPU0 (THERMAL_MAX_LIMIT-3)
+						  (THERMAL_MAX_LIMIT-3)>;
+			};
+
 			cx_vdd_cdev {
 				trip = <&apc1_cpu2_lowf_apc1_cpu2_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
@@ -564,6 +671,13 @@
 		};
 
 		cooling-maps {
+			cpu0_cdev {
+				trip = <&apc1_cpu3_lowf_apc1_cpu3_trip>;
+				/* a floor of 1017600 kHz on CPU0-3 */
+				cooling-device = <&CPU0 (THERMAL_MAX_LIMIT-3)
+						  (THERMAL_MAX_LIMIT-3)>;
+			};
+
 			cx_vdd_cdev {
 				trip = <&apc1_cpu3_lowf_apc1_cpu3_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
@@ -587,6 +701,13 @@
 		};
 
 		cooling-maps {
+			cpu0_cdev {
+				trip = <&apc1_l2_lowf_apc1_l2_trip>;
+				/* a floor of 1017600 kHz on CPU0-3 */
+				cooling-device = <&CPU0 (THERMAL_MAX_LIMIT-3)
+						  (THERMAL_MAX_LIMIT-3)>;
+			};
+
 			cx_vdd_cdev {
 				trip = <&apc1_l2_lowf_apc1_l2_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
@@ -610,6 +731,13 @@
 		};
 
 		cooling-maps {
+			cpu0_cdev {
+				trip = <&cpuss0_lowf_cpuss0_lowf_trip>;
+				/* a floor of 1017600 kHz on CPU0-3 */
+				cooling-device = <&CPU0 (THERMAL_MAX_LIMIT-3)
+						  (THERMAL_MAX_LIMIT-3)>;
+			};
+
 			cx_vdd_cdev {
 				trip = <&cpuss0_lowf_cpuss0_lowf_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
@@ -633,6 +761,13 @@
 		};
 
 		cooling-maps {
+			cpu0_cdev {
+				trip = <&gpu_lowf_gpu_lowf_trip>;
+				/* a floor of 1017600 kHz on CPU0-3 */
+				cooling-device = <&CPU0 (THERMAL_MAX_LIMIT-3)
+						  (THERMAL_MAX_LIMIT-3)>;
+			};
+
 			cx_vdd_cdev {
 				trip = <&gpu_lowf_gpu_lowf_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
