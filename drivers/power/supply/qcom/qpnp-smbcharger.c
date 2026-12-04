@@ -8442,7 +8442,15 @@ static void smbchg_shutdown(struct platform_device *pdev)
 	pr_smb(PR_STATUS, "wrote power off configurations\n");
 }
 
+/* the board limit's timer stands still while the system sleeps */
+static int smbchg_resume(struct device *dev)
+{
+	smbchg_board_temp_check(dev_get_drvdata(dev));
+	return 0;
+}
+
 static const struct dev_pm_ops smbchg_pm_ops = {
+	.resume		= smbchg_resume,
 };
 
 MODULE_DEVICE_TABLE(spmi, smbchg_id);
