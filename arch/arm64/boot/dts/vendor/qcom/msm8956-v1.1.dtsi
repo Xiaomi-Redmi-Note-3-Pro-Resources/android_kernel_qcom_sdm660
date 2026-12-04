@@ -19,3 +19,16 @@
 	qcom,clk-rates = <400000 25000000 50000000 100000000
 			  186400000 372800000>;
 };
+
+/* Silicon revision 1.1 has its own fuse tables and no quotient adjustment */
+&apc0_vreg_corner {
+	/delete-property/ qcom,cpr-fuse-version-map;
+	/delete-property/ qcom,cpr-quotient-adjustment;
+	qcom,cpr-speed-bin-max-corners = <0 0 2 4 8>;
+};
+
+&apc1_vreg_corner {
+	/delete-property/ qcom,cpr-fuse-version-map;
+	/delete-property/ qcom,cpr-quotient-adjustment;
+	qcom,cpr-speed-bin-max-corners = <0 0 2 4 7>;
+};
