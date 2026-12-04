@@ -11,17 +11,26 @@
 
 #include <linux/clk.h>
 #include <linux/clk-provider.h>
+#include <linux/cpu.h>
 #include <linux/delay.h>
+#include <linux/init.h>
 #include <linux/io.h>
 #include <linux/kernel.h>
 #include <linux/of.h>
+#include <linux/of_device.h>
+#include <linux/of_platform.h>
 #include <linux/platform_device.h>
+#include <linux/pm_opp.h>
+#include <linux/pm_qos.h>
 #include <linux/regmap.h>
+#include <linux/regulator/consumer.h>
 #include <linux/slab.h>
+#include <linux/smp.h>
 
 #include <dt-bindings/clock/qcom,cpu-8976.h>
 
 #include "clk-cpu-8976-mux.h"
+#include "clk-cpu-8976-rcgwr.h"
 #include "clk-pll.h"
 #include "clk-regmap-mux-div.h"
 #include "common.h"
@@ -38,6 +47,15 @@
 #define SPM_FORCE_EVENT		0x4
 
 #define GPLL0_MUX_CFG		4
+
+/* wake-up latency below which a CPU may not power collapse with its L2 */
+#define CPU_LATENCY_NO_L2_PC_US	(280)
+
+#define APCS_ALIAS1_CMD_RCGR		0xb011050
+#define APCS_ALIAS1_CFG_OFF		0x4
+#define APCS_ALIAS1_CORE_CBCR_OFF	0x8
+#define SRC_SEL				0x4
+#define SRC_DIV				0x1
 
 static int vdd_sr_levels[] = {
 	RPM_REGULATOR_LEVEL_NONE,		/* VDD_HF_PLL_OFF */
@@ -427,6 +445,9 @@ static const struct parent_map cci_map[] = {
 struct cpu8976_mux {
 	struct clk_regmap_mux_div md;
 	int cluster;
+	/* the voltage table of the speed bin: corner of each highest rate */
+	unsigned long *rates;
+	int num_rates;
 };
 
 #define to_cpu8976_mux(_hw) \
@@ -482,8 +503,13 @@ static int cpu8976_mux_determine_rate(struct clk_hw *hw,
 	return 0;
 }
 
+/* Called while the clock is registered: take over what the bootloader set. */
 static u8 cpu8976_mux_get_parent(struct clk_hw *hw)
 {
+	struct cpu8976_mux *mux = to_cpu8976_mux(hw);
+
+	mux_div_get_src_div(&mux->md, &mux->md.src, &mux->md.div);
+
 	return clk_regmap_mux_div_ops.get_parent(hw);
 }
 
@@ -509,7 +535,7 @@ static int cpu8976_mux_set_rate(struct clk_hw *hw, unsigned long rate,
 				unsigned long prate)
 {
 	struct cpu8976_mux *mux = to_cpu8976_mux(hw);
-	u64 hid = DIV_ROUND_CLOSEST_ULL((u64)prate * 2, rate);
+	unsigned long hid = DIV_ROUND_CLOSEST(prate * 2, rate);
 
 	if (hid < CPU8976_MIN_HID || hid > CPU8976_MAX_HID)
 		return -EINVAL;
@@ -546,6 +572,33 @@ static void cpu8976_mux_disable(struct clk_hw *hw)
 			    cpu8976_safe_div(mux, 0, 0));
 }
 
+static void cpu8976_do_nothing(void *unused) { }
+
+/*
+ * The hardware controls the cluster's clock across a power collapse, so keep
+ * its CPUs awake, and wake one, while software changes the rate.
+ */
+static void cpu8976_hold_cluster(struct clk_regmap_mux_div *md)
+{
+	struct clk_regmap_mux_div_lpm *lpm = &md->clk_lpm;
+
+	if (!lpm->hw_low_power_ctrl || pm_qos_request_active(&lpm->req))
+		return;
+
+	memset(&lpm->req, 0, sizeof(lpm->req));
+	cpumask_copy(&lpm->req.cpus_affine, &lpm->cpu_reg_mask);
+	lpm->req.type = PM_QOS_REQ_AFFINE_CORES;
+	pm_qos_add_request(&lpm->req, PM_QOS_CPU_DMA_LATENCY,
+			   CPU_LATENCY_NO_L2_PC_US);
+	smp_call_function_any(&lpm->cpu_reg_mask, cpu8976_do_nothing, NULL, 1);
+}
+
+static void cpu8976_release_cluster(struct clk_regmap_mux_div *md)
+{
+	if (pm_qos_request_active(&md->clk_lpm.req))
+		pm_qos_remove_request(&md->clk_lpm.req);
+}
+
 /*
  * Run from GPLL0 while the rate changes, which may retune the PLL. The voltage
  * for the new rate has been voted by now and the old vote is still held, so any
@@ -565,12 +618,17 @@ static int cpu8976_mux_notifier(struct notifier_block *nb,
 
 	switch (event) {
 	case PRE_RATE_CHANGE:
+		cpu8976_hold_cluster(md);
 		ret = mux_div_set_src_div(md, GPLL0_MUX_CFG,
 				cpu8976_safe_div(mux, ndata->old_rate,
 						 ndata->new_rate));
 		break;
+	case POST_RATE_CHANGE:
+		cpu8976_release_cluster(md);
+		break;
 	case ABORT_RATE_CHANGE:
 		ret = mux_div_set_src_div(md, md->src, md->div);
+		cpu8976_release_cluster(md);
 		break;
 	}
 
@@ -681,6 +739,8 @@ static int cpu8976_load_table(struct platform_device *pdev,
 		corners[i] = corner;
 	}
 
+	mux->rates = rate_max;
+	mux->num_rates = count;
 	vdd->vdd_uv = corners;
 	vdd->level_votes = level_votes;
 	vdd->num_levels = count;
@@ -719,3 +779,483 @@ static int cpu8976_load_speed_table(struct platform_device *pdev,
 
 	return ret;
 }
+
+static struct cpu8976_pll *const cpu8976_plls[CPU8976_NUM_CLUSTERS] = {
+	&a53ss_sr_pll, &a72ss_hf_pll, &cci_sr_pll,
+};
+
+static struct clk_fixed_factor *const cpu8976_mains[CPU8976_NUM_CLUSTERS] = {
+	&a53ss_sr_pll_main, &a72ss_hf_pll_main, &cci_sr_pll_main,
+};
+
+static struct cpu8976_mux *const cpu8976_muxes[CPU8976_NUM_CLUSTERS] = {
+	&a53_clk, &a72_clk, &cci_clk,
+};
+
+static const char **const cpu8976_parents[CPU8976_NUM_CLUSTERS] = {
+	a53_mux_parents, a72_mux_parents, cci_mux_parents,
+};
+
+static const char *const cpu8976_names[CPU8976_NUM_CLUSTERS] = {
+	"c0", "c1", "cci",
+};
+
+static const char *const cpu8976_pll_res[CPU8976_NUM_CLUSTERS] = {
+	"c0-pll", "c1-pll", "cci-pll",
+};
+
+static const char *const cpu8976_mux_res[CPU8976_NUM_CLUSTERS] = {
+	"c0-mux", "c1-mux", "cci-mux",
+};
+
+static const char *const cpu8976_spm_res[CPU8976_NUM_CLUSTERS] = {
+	"spm_c0_base", "spm_c1_base", "spm_cci_base",
+};
+
+/* The ranges are shared with the ramp controller, so they are not claimed. */
+static void __iomem *cpu8976_map(struct platform_device *pdev,
+				 const char *name, resource_size_t *size)
+{
+	struct resource *res;
+	void __iomem *base;
+
+	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, name);
+	if (!res) {
+		dev_err(&pdev->dev, "missing %s\n", name);
+		return IOMEM_ERR_PTR(-EINVAL);
+	}
+
+	base = devm_ioremap(&pdev->dev, res->start, resource_size(res));
+	if (!base) {
+		dev_err(&pdev->dev, "ioremap failed for %s\n", name);
+		return IOMEM_ERR_PTR(-ENOMEM);
+	}
+	if (size)
+		*size = resource_size(res);
+
+	return base;
+}
+
+static struct regmap *cpu8976_regmap(struct platform_device *pdev,
+				     const char *name)
+{
+	struct regmap_config config = {
+		.name = name,
+		.reg_bits = 32,
+		.reg_stride = 4,
+		.val_bits = 32,
+		.fast_io = true,
+	};
+	resource_size_t size = 0;
+	void __iomem *base;
+
+	base = cpu8976_map(pdev, name, &size);
+	if (IS_ERR(base))
+		return ERR_CAST(base);
+	config.max_register = size - 4;
+
+	return devm_regmap_init_mmio(&pdev->dev, base, &config);
+}
+
+static int cpu8976_map_registers(struct platform_device *pdev)
+{
+	void __iomem *base;
+	struct regmap *map;
+	int i;
+
+	for (i = 0; i < CPU8976_NUM_CLUSTERS; i++) {
+		map = cpu8976_regmap(pdev, cpu8976_pll_res[i]);
+		if (IS_ERR(map))
+			return PTR_ERR(map);
+		cpu8976_plls[i]->pll.clkr.regmap = map;
+
+		map = cpu8976_regmap(pdev, cpu8976_mux_res[i]);
+		if (IS_ERR(map))
+			return PTR_ERR(map);
+		cpu8976_muxes[i]->md.clkr.regmap = map;
+
+		base = cpu8976_map(pdev, cpu8976_spm_res[i], NULL);
+		if (IS_ERR(base))
+			return PTR_ERR(base);
+		cpu8976_plls[i]->pll.spm_ctrl.spm_base = base;
+	}
+
+	return 0;
+}
+
+static int cpu8976_get_regulator(struct device *dev, struct clk_vdd_class *vdd,
+				 int index, const char *name)
+{
+	struct regulator *reg = devm_regulator_get(dev, name);
+
+	if (IS_ERR(reg)) {
+		if (PTR_ERR(reg) != -EPROBE_DEFER)
+			dev_err(dev, "Unable to get %s regulator\n", name);
+		return PTR_ERR(reg);
+	}
+	vdd->regulator[index] = reg;
+
+	return 0;
+}
+
+static int cpu8976_get_regulators(struct device *dev)
+{
+	int ret;
+
+	/* the HF PLL's analog supply and its memory rail corner */
+	ret = cpu8976_get_regulator(dev, &vdd_hf, 0, "vdd_hf_pll");
+	if (!ret)
+		ret = cpu8976_get_regulator(dev, &vdd_hf, 1, "vdd_mx_hf");
+	if (!ret)
+		ret = cpu8976_get_regulator(dev, &vdd_mx_sr, 0, "vdd_mx_sr");
+	if (!ret)
+		ret = cpu8976_get_regulator(dev, &vdd_cpu_a72, 0, "vdd_a72");
+	if (!ret)
+		ret = cpu8976_get_regulator(dev, &vdd_cpu_a53, 0, "vdd_a53");
+	if (!ret)
+		ret = cpu8976_get_regulator(dev, &vdd_cpu_cci, 0, "vdd_cci");
+
+	return ret;
+}
+
+static const char *cpu8976_parent_name(struct device *dev, const char *id)
+{
+	struct clk *clk = devm_clk_get(dev, id);
+
+	if (IS_ERR(clk)) {
+		if (PTR_ERR(clk) != -EPROBE_DEFER)
+			dev_err(dev, "Unable to get %s\n", id);
+		return ERR_CAST(clk);
+	}
+
+	return __clk_get_name(clk);
+}
+
+static int cpu8976_get_parents(struct device *dev)
+{
+	const char *xo, *gpll0, *gpll4;
+	int i;
+
+	xo = cpu8976_parent_name(dev, "xo_a");
+	if (IS_ERR(xo))
+		return PTR_ERR(xo);
+	gpll4 = cpu8976_parent_name(dev, "aux_clk_2");
+	if (IS_ERR(gpll4))
+		return PTR_ERR(gpll4);
+	gpll0 = cpu8976_parent_name(dev, "aux_clk_3");
+	if (IS_ERR(gpll0))
+		return PTR_ERR(gpll0);
+
+	cpu8976_xo_name[0] = xo;
+	for (i = 0; i < CPU8976_NUM_CLUSTERS; i++) {
+		cpu8976_parents[i][CPU8976_GPLL0] = gpll0;
+		if (i != CPU8976_CCI)
+			cpu8976_parents[i][CPU8976_GPLL4] = gpll4;
+	}
+
+	return 0;
+}
+
+/* The cluster of a CPU, by the devicetree address of the CPU. */
+static int cpu8976_cpu_cluster(int cpu)
+{
+	struct device_node *node = of_get_cpu_node(cpu, NULL);
+	const __be32 *cell;
+	u64 hwid;
+
+	if (!node)
+		return -ENODEV;
+
+	cell = of_get_property(node, "reg", NULL);
+	if (!cell) {
+		of_node_put(node);
+		return -EINVAL;
+	}
+	hwid = of_read_number(cell, of_n_addr_cells(node));
+	of_node_put(node);
+
+	if ((hwid | 0x3) == 0x3)
+		return CPU8976_A53;
+	if ((hwid | 0x103) == 0x103)
+		return CPU8976_A72;
+
+	return -EINVAL;
+}
+
+static int cpu8976_register(struct platform_device *pdev,
+			    struct clk_hw_onecell_data *data)
+{
+	struct device *dev = &pdev->dev;
+	int i, ret;
+
+	for (i = 0; i < CPU8976_NUM_CLUSTERS; i++) {
+		ret = devm_clk_hw_register(dev, &cpu8976_plls[i]->pll.clkr.hw);
+		if (ret)
+			return ret;
+		ret = devm_clk_hw_register(dev, &cpu8976_mains[i]->hw);
+		if (ret)
+			return ret;
+		ret = devm_clk_hw_register(dev, &cpu8976_muxes[i]->md.clkr.hw);
+		if (ret)
+			return ret;
+
+		data->hws[A53_PLL + i] = &cpu8976_plls[i]->pll.clkr.hw;
+		data->hws[A53_CLK + i] = &cpu8976_muxes[i]->md.clkr.hw;
+	}
+	data->num = CCI_CLK + 1;
+
+	return 0;
+}
+
+static long cpu8976_corner_uv(struct device *vreg, unsigned long corner)
+{
+	struct dev_pm_opp *opp = dev_pm_opp_find_freq_exact(vreg, corner, true);
+	long uv;
+
+	if (IS_ERR(opp))
+		return -EINVAL;
+	uv = dev_pm_opp_get_voltage(opp);
+	dev_pm_opp_put(opp);
+
+	return uv;
+}
+
+/*
+ * OPP table of a CPU: the voltage of each rate if the regulator driver has a
+ * corner to voltage table, otherwise the corner, as msm-4.9 fills it.
+ */
+static int cpu8976_add_opps(struct cpu8976_mux *mux, struct device *cpu,
+			    struct device *vreg)
+{
+	struct clk_vdd_class *vdd = mux->md.clkr.hw.init->vdd_class;
+	bool use_voltages = cpu8976_corner_uv(vreg, 2) >= 0;
+	int i, ret;
+
+	for (i = 1; i < mux->num_rates; i++) {
+		unsigned long rate = mux->rates[i];
+		long uv = vdd->vdd_uv[i];
+
+		if (use_voltages) {
+			uv = cpu8976_corner_uv(vreg, uv);
+			if (uv < 0)
+				return uv;
+		}
+		ret = dev_pm_opp_add(cpu, rate, uv);
+		if (ret)
+			return ret;
+		if (!use_voltages) {
+			ret = dev_pm_opp_add(vreg, rate, uv);
+			if (ret)
+				return ret;
+		}
+	}
+
+	return 0;
+}
+
+static void cpu8976_populate_opps(struct platform_device *pdev)
+{
+	static const char *const supplies[] = {
+		"vdd_a53-supply", "vdd_a72-supply",
+	};
+	struct platform_device *vreg[ARRAY_SIZE(supplies)] = { NULL };
+	struct device_node *node;
+	int cpu, i, cluster;
+
+	for (i = 0; i < ARRAY_SIZE(supplies); i++) {
+		node = of_parse_phandle(pdev->dev.of_node, supplies[i], 0);
+		if (node)
+			vreg[i] = of_find_device_by_node(node);
+		of_node_put(node);
+		if (!vreg[i]) {
+			dev_err(&pdev->dev, "no device for %s\n", supplies[i]);
+			goto out;
+		}
+	}
+
+	for_each_possible_cpu(cpu) {
+		cluster = cpu8976_cpu_cluster(cpu);
+		if (cluster < 0)
+			continue;
+		WARN(cpu8976_add_opps(cpu8976_muxes[cluster],
+				      get_cpu_device(cpu), &vreg[cluster]->dev),
+		     "Failed to add OPPs of CPU%d\n", cpu);
+	}
+out:
+	for (i = 0; i < ARRAY_SIZE(supplies); i++)
+		if (vreg[i])
+			put_device(&vreg[i]->dev);
+}
+
+/*
+ * Keep the clocks of the CPUs that are running on. A clock whose rate reads as
+ * zero is first given the GPLL0 rate.
+ */
+static void cpu8976_hold_online_clocks(struct platform_device *pdev)
+{
+	struct clk *cci = cci_clk.md.clkr.hw.clk;
+	unsigned long safe = cpu8976_gpll0_rate(&cci_clk);
+	int cpu, cluster, i;
+
+	for (i = 0; i < CPU8976_NUM_CLUSTERS; i++) {
+		struct clk *clk = cpu8976_muxes[i]->md.clkr.hw.clk;
+
+		if (clk_get_rate(clk))
+			continue;
+		dev_err(&pdev->dev, "Unknown %s rate, setting %lu\n",
+			cpu8976_names[i], safe);
+		if (clk_set_rate(clk, safe))
+			dev_err(&pdev->dev, "Can't set safe rate\n");
+	}
+
+	get_online_cpus();
+	for_each_online_cpu(cpu) {
+		cluster = cpu8976_cpu_cluster(cpu);
+		if (cluster < 0)
+			continue;
+		WARN(clk_prepare_enable(cci), "Unable to turn on CCI clock\n");
+		WARN(clk_prepare_enable(cpu8976_muxes[cluster]->md.clkr.hw.clk),
+		     "Unable to turn on CPU%d clock\n", cpu);
+	}
+	put_online_cpus();
+}
+
+static int cpu8976_probe(struct platform_device *pdev)
+{
+	struct clk_hw_onecell_data *data;
+	struct device *dev = &pdev->dev;
+	int speed_bin, version, cpu, cluster, i, ret;
+
+	data = devm_kzalloc(dev, struct_size(data, hws, CCI_CLK + 1),
+			    GFP_KERNEL);
+	if (!data)
+		return -ENOMEM;
+
+	ret = cpu8976_map_registers(pdev);
+	if (ret)
+		return ret;
+	ret = cpu8976_get_regulators(dev);
+	if (ret)
+		return ret;
+	ret = cpu8976_get_parents(dev);
+	if (ret)
+		return ret;
+
+	cpu8976_get_speed_bin(pdev, &speed_bin, &version);
+	for (i = 0; i < CPU8976_NUM_CLUSTERS; i++) {
+		ret = cpu8976_load_speed_table(pdev, cpu8976_muxes[i],
+				cpu8976_names[i], speed_bin, version);
+		if (ret)
+			return ret;
+	}
+
+	ret = cpu8976_register(pdev, data);
+	if (ret) {
+		dev_err(dev, "Unable to register the clocks (%d)\n", ret);
+		return ret;
+	}
+
+	for_each_possible_cpu(cpu) {
+		cluster = cpu8976_cpu_cluster(cpu);
+		if (cluster < 0)
+			continue;
+		cpumask_set_cpu(cpu,
+				&cpu8976_muxes[cluster]->md.clk_lpm.cpu_reg_mask);
+		cpu8976_muxes[cluster]->md.clk_lpm.hw_low_power_ctrl = true;
+	}
+
+	for (i = 0; i < CPU8976_NUM_CLUSTERS; i++) {
+		ret = clk_notifier_register(cpu8976_muxes[i]->md.clkr.hw.clk,
+					    &cpu8976_muxes[i]->md.clk_nb);
+		if (ret) {
+			dev_err(dev, "Unable to watch %s (%d)\n",
+				cpu8976_names[i], ret);
+			return ret;
+		}
+	}
+
+	ret = clock_rcgwr_init(pdev);
+	if (ret)
+		dev_err(dev, "Failed to init RCGwR\n");
+
+	cpu8976_hold_online_clocks(pdev);
+	cpu8976_populate_opps(pdev);
+
+	ret = devm_of_clk_add_hw_provider(dev, of_clk_hw_onecell_get, data);
+	if (ret) {
+		dev_err(dev, "Unable to add the clock provider (%d)\n", ret);
+		return ret;
+	}
+	dev_info(dev, "CPU clocks: a53 %lu, a72 %lu, cci %lu\n",
+		 clk_get_rate(a53_clk.md.clkr.hw.clk),
+		 clk_get_rate(a72_clk.md.clkr.hw.clk),
+		 clk_get_rate(cci_clk.md.clkr.hw.clk));
+
+	return 0;
+}
+
+static const struct of_device_id cpu8976_match[] = {
+	{ .compatible = "qcom,cpu-clock-8976" },
+	{ }
+};
+
+static struct platform_driver cpu8976_driver = {
+	.probe = cpu8976_probe,
+	.driver = {
+		.name = "cpu-clock-8976",
+		.of_match_table = cpu8976_match,
+		.suppress_bind_attrs = true,
+	},
+};
+
+static int __init cpu8976_init(void)
+{
+	return platform_driver_register(&cpu8976_driver);
+}
+arch_initcall(cpu8976_init);
+
+/*
+ * Give the A72 cluster's alias mux, which clocks it while it powers up, GPLL0,
+ * and turn its branch on. msm-4.9 does this before any driver starts.
+ */
+static int __init cpu8976_a72_alias_init(void)
+{
+	struct device_node *node;
+	void __iomem *base;
+	int count;
+	u32 val;
+
+	node = of_find_compatible_node(NULL, NULL, "qcom,cpu-clock-8976");
+	if (!node)
+		return 0;
+	of_node_put(node);
+
+	base = ioremap(APCS_ALIAS1_CMD_RCGR, APCS_ALIAS1_CORE_CBCR_OFF + 4);
+	if (!base)
+		return -ENOMEM;
+
+	writel_relaxed((SRC_SEL << 8) | SRC_DIV, base + APCS_ALIAS1_CFG_OFF);
+	/* source and divider are set before the update bit */
+	mb();
+	val = readl_relaxed(base);
+	writel_relaxed(val | BIT(0), base);
+
+	for (count = 500; count > 0; count--) {
+		if (!(readl_relaxed(base) & BIT(0)))
+			break;
+		udelay(1);
+	}
+	if (readl_relaxed(base) & BIT(0))
+		panic("A72 RCG configuration didn't update\n");
+
+	val = readl_relaxed(base + APCS_ALIAS1_CORE_CBCR_OFF);
+	writel_relaxed(val | BIT(0), base + APCS_ALIAS1_CORE_CBCR_OFF);
+	/* the branch is on before anything relies on it */
+	mb();
+	iounmap(base);
+
+	pr_info("A72 power clocks configured\n");
+
+	return 0;
+}
+early_initcall(cpu8976_a72_alias_init);

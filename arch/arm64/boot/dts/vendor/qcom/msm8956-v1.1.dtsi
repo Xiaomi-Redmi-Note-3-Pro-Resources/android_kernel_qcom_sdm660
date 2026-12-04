@@ -32,3 +32,20 @@
 	/delete-property/ qcom,cpr-quotient-adjustment;
 	qcom,cpr-speed-bin-max-corners = <0 0 2 4 7>;
 };
+
+/* Silicon revision 1.1 has one speed bin, with a faster top A72 corner */
+&clock_cpu {
+	/delete-property/ qcom,speed1-bin-v0-c0;
+	/delete-property/ qcom,speed1-bin-v0-c1;
+	/delete-property/ qcom,speed1-bin-v0-cci;
+
+	qcom,speed0-bin-v0-c1 =
+		<          0 0>,
+		<  400000000 1>,
+		<  883200000 2>,
+		< 1190400000 3>,
+		< 1382400000 4>,
+		< 1612800000 5>,
+		< 1747200000 6>,
+		< 1804800000 7>;
+};

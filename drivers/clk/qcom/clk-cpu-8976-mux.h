@@ -36,16 +36,16 @@ struct cpu8976_choice {
 
 static inline unsigned long cpu8976_pll_round(int cluster, unsigned long rate)
 {
-	static const unsigned long min[] = { 652800000UL, 940800000UL, 556800000UL };
-	static const unsigned long max[] = { 1478400000UL, 2016000000UL, 902400000UL };
+	static const unsigned long low[] = { 652800000UL, 940800000UL, 556800000UL };
+	static const unsigned long high[] = { 1478400000UL, 2016000000UL, 902400000UL };
 
-	if (rate < min[cluster])
-		rate = min[cluster];
-	if (rate > max[cluster])
-		rate = max[cluster];
+	if (rate < low[cluster])
+		rate = low[cluster];
+	if (rate > high[cluster])
+		rate = high[cluster];
 	rate = (rate + CPU8976_XO_HZ - 1) / CPU8976_XO_HZ * CPU8976_XO_HZ;
 
-	return rate > max[cluster] ? max[cluster] : rate;
+	return rate > high[cluster] ? high[cluster] : rate;
 }
 
 static inline unsigned long cpu8976_parent_round(int cluster, int source,
