@@ -126,6 +126,13 @@ static int parse_freq_table(struct device *dev, struct dev_data *d)
 		return -EINVAL;
 	}
 
+	/* the devfreq core takes the limits from the OPPs, in the table's unit */
+	for (i = 0; i < p->max_state; i++) {
+		ret = dev_pm_opp_add(dev, p->freq_table[i], 0);
+		if (ret)
+			return ret;
+	}
+
 	return 0;
 }
 
