@@ -8,6 +8,7 @@
 #include <dt-bindings/clock/qcom,gcc-msm8976.h>
 #include <dt-bindings/clock/qcom,rpmcc.h>
 #include <dt-bindings/interrupt-controller/arm-gic.h>
+#include <dt-bindings/msm/msm-bus-ids.h>
 #include <dt-bindings/regulator/qcom,rpm-smd-regulator.h>
 #include <dt-bindings/thermal/thermal.h>
 
@@ -891,6 +892,182 @@
 			<  556800000 5>,
 			<  614400000 6>;
 		#clock-cells = <1>;
+	};
+};
+
+/* CCI and memory bandwidth scaling, with the msm-4.9 tables */
+&soc {
+	ddr_bw_opp_table: ddr-bw-opp-table {
+		compatible = "operating-points-v2";
+		/* MB/s */
+		opp-805 {
+			opp-hz = /bits/ 64 <805>;
+		};
+		opp-1244 {
+			opp-hz = /bits/ 64 <1244>;
+		};
+		opp-1611 {
+			opp-hz = /bits/ 64 <1611>;
+		};
+		opp-2929 {
+			opp-hz = /bits/ 64 <2929>;
+		};
+		opp-4101 {
+			opp-hz = /bits/ 64 <4101>;
+		};
+		opp-5126 {
+			opp-hz = /bits/ 64 <5126>;
+		};
+		opp-5712 {
+			opp-hz = /bits/ 64 <5712>;
+		};
+		opp-6152 {
+			opp-hz = /bits/ 64 <6152>;
+		};
+		opp-7104 {
+			opp-hz = /bits/ 64 <7104>;
+		};
+	};
+
+	cpubw: qcom,cpubw {
+		compatible = "qcom,devbw";
+		governor = "cpufreq";
+		qcom,src-dst-ports =
+			<MSM_BUS_MASTER_AMPSS_M0 MSM_BUS_SLAVE_EBI_CH0>;
+		qcom,active-only;
+		operating-points-v2 = <&ddr_bw_opp_table>;
+	};
+
+	mincpubw: qcom,mincpubw {
+		compatible = "qcom,devbw";
+		governor = "cpufreq";
+		qcom,src-dst-ports =
+			<MSM_BUS_MASTER_AMPSS_M0 MSM_BUS_SLAVE_EBI_CH0>;
+		qcom,active-only;
+		operating-points-v2 = <&ddr_bw_opp_table>;
+	};
+
+	cci_cache: qcom,cci {
+		compatible = "devfreq-simple-dev";
+		clock-names = "devfreq_clk";
+		clocks = <&clock_cpu CCI_CLK>;
+		governor = "cpufreq";
+		freq-tbl-khz =
+			< 307200 >,
+			< 403200 >,
+			< 441600 >,
+			< 556800 >,
+			< 614400 >;
+	};
+
+	cpu_bwmon: qcom,cpu-bwmon@408000 {
+		compatible = "qcom,bimc-bwmon2";
+		reg = <0x408000 0x300>, <0x401000 0x200>;
+		reg-names = "base", "global_base";
+		interrupts = <GIC_SPI 183 IRQ_TYPE_LEVEL_HIGH>;
+		qcom,mport = <0>;
+		qcom,target-dev = <&cpubw>;
+	};
+
+	devfreq-cpufreq {
+		cpubw_cpufreq: cpubw-cpufreq {
+			target-dev = <&cpubw>;
+			cpu-to-dev-map-0 =
+				<  691200  805 >,
+				<  806400 4101 >,
+				< 1017600 5712 >,
+				< 1190400 6152 >,
+				< 1440000 7104 >;
+			cpu-to-dev-map-4 =
+				<  883200  805 >,
+				< 1190400 4101 >,
+				< 1382400 5712 >,
+				< 1612800 6152 >,
+				< 1958400 7104 >;
+		};
+
+		mincpubw_cpufreq: mincpubw-cpufreq {
+			target-dev = <&mincpubw>;
+			cpu-to-dev-map-0 =
+				<  691200 2929 >,
+				< 1017600 2929 >,
+				< 1440000 4101 >;
+			cpu-to-dev-map-4 =
+				<  883200 2929 >,
+				< 1382400 2929 >,
+				< 1747200 4101 >;
+		};
+
+		cci_cpufreq: cci-cpufreq {
+			target-dev = <&cci_cache>;
+			cpu-to-dev-map-0 =
+				<  691200 307200 >,
+				<  806400 403200 >,
+				< 1017600 441600 >,
+				< 1190400 556800 >,
+				< 1440000 614400 >;
+			cpu-to-dev-map-4 =
+				<  883200 307200 >,
+				< 1190400 403200 >,
+				< 1382400 441600 >,
+				< 1612800 556800 >,
+				< 1958400 614400 >;
+		};
+	};
+
+	/* the compute governor takes the first monitor of a device: A53 first */
+	cpu0_memlat_cpugrp: qcom,cpu0-cpugrp {
+		compatible = "qcom,arm-memlat-cpugrp";
+		qcom,cpulist = <&CPU0 &CPU1 &CPU2 &CPU3>;
+
+		qcom,cpubw-compute0 {
+			compatible = "qcom,arm-compute-mon";
+			qcom,cpulist = <&CPU0 &CPU1 &CPU2 &CPU3>;
+			qcom,target-dev = <&cpubw>;
+			qcom,core-dev-table =
+				<  691200  805 >,
+				<  806400 4101 >,
+				< 1017600 5712 >,
+				< 1190400 6152 >,
+				< 1440000 7104 >;
+		};
+
+		qcom,mincpubw-compute0 {
+			compatible = "qcom,arm-compute-mon";
+			qcom,cpulist = <&CPU0 &CPU1 &CPU2 &CPU3>;
+			qcom,target-dev = <&mincpubw>;
+			qcom,core-dev-table =
+				<  691200 2929 >,
+				< 1017600 2929 >,
+				< 1440000 4101 >;
+		};
+	};
+
+	cpu4_memlat_cpugrp: qcom,cpu4-cpugrp {
+		compatible = "qcom,arm-memlat-cpugrp";
+		qcom,cpulist = <&CPU4 &CPU5>;
+
+		qcom,cpubw-compute4 {
+			compatible = "qcom,arm-compute-mon";
+			qcom,cpulist = <&CPU4 &CPU5>;
+			qcom,target-dev = <&cpubw>;
+			qcom,core-dev-table =
+				<  883200  805 >,
+				< 1190400 4101 >,
+				< 1382400 5712 >,
+				< 1612800 6152 >,
+				< 1958400 7104 >;
+		};
+
+		qcom,mincpubw-compute4 {
+			compatible = "qcom,arm-compute-mon";
+			qcom,cpulist = <&CPU4 &CPU5>;
+			qcom,target-dev = <&mincpubw>;
+			qcom,core-dev-table =
+				<  883200 2929 >,
+				< 1382400 2929 >,
+				< 1747200 4101 >;
+		};
 	};
 };
 
