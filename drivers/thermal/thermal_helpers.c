@@ -192,8 +192,15 @@ void thermal_cdev_update(struct thermal_cooling_device *cdev)
 	trace_cdev_update_start(cdev);
 	if (!cdev->ops->set_cur_state(cdev, current_target))
 		thermal_cooling_device_stats_update(cdev, current_target);
-	if (cdev->ops->set_min_state)
+	if (cdev->ops->set_min_state) {
+		unsigned long max_state;
+
+		/* no floor is asked for: that is the device's last state */
+		if (min_target == ULONG_MAX &&
+		    !cdev->ops->get_max_state(cdev, &max_state))
+			min_target = max_state;
 		cdev->ops->set_min_state(cdev, min_target);
+	}
 
 	cdev->updated = true;
 	mutex_unlock(&cdev->lock);
