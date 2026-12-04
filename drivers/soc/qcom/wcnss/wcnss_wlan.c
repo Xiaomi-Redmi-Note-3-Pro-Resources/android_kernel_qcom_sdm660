@@ -1680,6 +1680,10 @@ static void wcnss_ctrl_remove(struct rpmsg_device *rpdev)
 
 static int wcnss_rpmsg_resource_init(void)
 {
+	/* penv is set up by probe: there is none without a devicetree node */
+	if (!penv)
+		return -ENODEV;
+
 	penv->event_wq = alloc_workqueue("wcnss_rpmsg_event",
 					 WQ_UNBOUND, 1);
 	if (!penv->event_wq) {
