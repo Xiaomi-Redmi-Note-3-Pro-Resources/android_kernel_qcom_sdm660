@@ -5745,7 +5745,7 @@ static int smbchg_get_iusb(struct smbchg_chip *chip)
 		return rc;
 	}
 
-	iusb_ua = div_s64(iusb_ua * 1000, CHARGE_OUTPUT_VTG_RATIO);
+	iusb_ua = div_s64((s64)iusb_ua * 1000, CHARGE_OUTPUT_VTG_RATIO);
 
 	return iusb_ua;
 }
