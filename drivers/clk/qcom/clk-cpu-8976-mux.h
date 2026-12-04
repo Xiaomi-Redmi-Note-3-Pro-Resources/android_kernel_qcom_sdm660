@@ -134,4 +134,16 @@ static inline unsigned long cpu8976_safe_rate(int cluster,
 	return top > 800000000UL ? 800000000UL : 400000000UL;
 }
 
+/*
+ * The rate a mux reports. While a PLL is retuned the clock framework first
+ * recalculates the mux with its old divider under the new PLL rate and votes
+ * the voltage for that. It can be above @top, the highest rate of the voltage
+ * table, which has no voltage level: report @top, the final vote replaces it.
+ */
+static inline unsigned long cpu8976_report_rate(unsigned long rate,
+		unsigned long top)
+{
+	return rate > top ? top : rate;
+}
+
 #endif

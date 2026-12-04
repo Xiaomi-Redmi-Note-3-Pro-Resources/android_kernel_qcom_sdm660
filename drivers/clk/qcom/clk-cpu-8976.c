@@ -553,7 +553,9 @@ static unsigned long cpu8976_mux_recalc_rate(struct clk_hw *hw,
 {
 	struct cpu8976_mux *mux = to_cpu8976_mux(hw);
 
-	return mult_frac(prate, 2, cpu8976_mux_hid(mux->md.div));
+	return cpu8976_report_rate(mult_frac(prate, 2,
+					     cpu8976_mux_hid(mux->md.div)),
+				   mux->rates[mux->num_rates - 1]);
 }
 
 static int cpu8976_mux_enable(struct clk_hw *hw)
@@ -1245,8 +1247,12 @@ static int __init cpu8976_a72_alias_init(void)
 			break;
 		udelay(1);
 	}
+	/*
+	 * msm-4.9 never stops here. The ramp controller checks the same mux
+	 * later, once more of the cluster is set up.
+	 */
 	if (readl_relaxed(base) & BIT(0))
-		panic("A72 RCG configuration didn't update\n");
+		pr_err("A72 RCG configuration didn't update\n");
 
 	val = readl_relaxed(base + APCS_ALIAS1_CORE_CBCR_OFF);
 	writel_relaxed(val | BIT(0), base + APCS_ALIAS1_CORE_CBCR_OFF);
