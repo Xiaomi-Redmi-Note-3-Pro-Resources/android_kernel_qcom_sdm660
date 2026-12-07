@@ -365,3 +365,83 @@
 		};
 	};
 };
+
+/* the WCNSS radio's five-wire bus */
+&tlmm {
+	wcnss_pmux_5wire {
+		wcnss_default: wcnss_default {
+			wcss_wlan2 {
+				pins = "gpio40";
+				function = "wcss_wlan2";
+			};
+
+			wcss_wlan1 {
+				pins = "gpio41";
+				function = "wcss_wlan1";
+			};
+
+			wcss_wlan0 {
+				pins = "gpio42";
+				function = "wcss_wlan0";
+			};
+
+			wcss_wlan {
+				pins = "gpio43", "gpio44";
+				function = "wcss_wlan";
+			};
+
+			config {
+				pins = "gpio40", "gpio41", "gpio42",
+				       "gpio43", "gpio44";
+				drive-strength = <6>;
+				bias-pull-up;
+			};
+		};
+
+		wcnss_sleep: wcnss_sleep {
+			wcss_wlan2 {
+				pins = "gpio40";
+				function = "wcss_wlan2";
+			};
+
+			wcss_wlan1 {
+				pins = "gpio41";
+				function = "wcss_wlan1";
+			};
+
+			wcss_wlan0 {
+				pins = "gpio42";
+				function = "wcss_wlan0";
+			};
+
+			wcss_wlan {
+				pins = "gpio43", "gpio44";
+				function = "wcss_wlan";
+			};
+
+			config {
+				pins = "gpio40", "gpio41", "gpio42",
+				       "gpio43", "gpio44";
+				drive-strength = <2>;
+				bias-pull-down;
+			};
+		};
+	};
+
+	wcnss_pmux_gpio {
+		wcnss_gpio_default: wcnss_gpio_default {
+			mux {
+				pins = "gpio40", "gpio41", "gpio42",
+				       "gpio43", "gpio44";
+				function = "gpio";
+			};
+
+			config {
+				pins = "gpio40", "gpio41", "gpio42",
+				       "gpio43", "gpio44";
+				drive-strength = <6>;
+				bias-pull-up;
+			};
+		};
+	};
+};
