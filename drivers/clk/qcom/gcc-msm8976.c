@@ -28,6 +28,7 @@
 #include "clk-pll.h"
 #include "clk-branch.h"
 #include "clk-rcg.h"
+#include "clk-voter.h"
 #include "common.h"
 #include "reset.h"
 #include "vdd-level-8976.h"
@@ -3206,6 +3207,9 @@ static struct clk_branch gcc_mdss_mdp_clk = {
 	},
 };
 
+static DEFINE_CLK_VOTER(mdss_mdp_vote_clk, gcc_mdss_mdp_clk, 0);
+static DEFINE_CLK_VOTER(mdss_rotator_vote_clk, gcc_mdss_mdp_clk, 0);
+
 static struct clk_branch gcc_mdss_pclk0_clk = {
 	.halt_reg = 0x4d084,
 	.halt_check = BRANCH_HALT,
@@ -4187,6 +4191,11 @@ static struct clk_regmap *gcc_msm8976_clocks[] = {
 	[GCC_GFX3D_GTCU_AHB_CLK] = &gcc_gtcu_ahb_clk.clkr,
 };
 
+static struct clk_hw *gcc_msm8976_hws[] = {
+	[MDSS_MDP_VOTE_CLK] = &mdss_mdp_vote_clk.hw,
+	[MDSS_ROTATOR_VOTE_CLK] = &mdss_rotator_vote_clk.hw,
+};
+
 static const struct qcom_reset_map gcc_msm8976_resets[] = {
 	[RST_CAMSS_MICRO_BCR]		= { 0x56008 },
 	[RST_USB_HS_BCR]		= { 0x41000 },
@@ -4213,6 +4222,8 @@ static const struct qcom_cc_desc gcc_msm8976_desc = {
 	.config		= &gcc_msm8976_regmap_config,
 	.clks		= gcc_msm8976_clocks,
 	.num_clks	= ARRAY_SIZE(gcc_msm8976_clocks),
+	.hwclks		= gcc_msm8976_hws,
+	.num_hwclks	= ARRAY_SIZE(gcc_msm8976_hws),
 	.resets		= gcc_msm8976_resets,
 	.num_resets	= ARRAY_SIZE(gcc_msm8976_resets),
 };

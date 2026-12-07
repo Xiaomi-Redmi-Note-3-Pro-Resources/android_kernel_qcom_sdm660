@@ -212,6 +212,8 @@
 #define GCC_GFX3D_TBU1_CLK			201
 #define GCC_GFX3D_TCU_CLK			202
 #define GCC_GFX3D_GTCU_AHB_CLK			203
+#define MDSS_MDP_VOTE_CLK			204
+#define MDSS_ROTATOR_VOTE_CLK			205
 
 /* GCC block resets */
 #define RST_CAMSS_MICRO_BCR			0
