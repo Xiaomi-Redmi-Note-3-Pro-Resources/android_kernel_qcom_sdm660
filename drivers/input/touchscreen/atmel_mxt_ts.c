@@ -26,7 +26,10 @@
 #include <linux/input/mt.h>
 #include <linux/interrupt.h>
 #include <linux/of.h>
+#include <linux/of_gpio.h>
+#include <linux/pinctrl/consumer.h>
 #include <linux/property.h>
+#include <linux/regulator/consumer.h>
 #include <linux/slab.h>
 #include <linux/gpio/consumer.h>
 #include <linux/property.h>
@@ -203,6 +206,11 @@ enum t100_type {
 #define MXT_FW_RESET_TIME	3000	/* msec */
 #define MXT_FW_CHG_TIMEOUT	300	/* msec */
 
+/* Board wiring used by Xiaomi's "atmel,mxt-ts-1" binding */
+#define MXT_XIAOMI_COMPATIBLE	"atmel,mxt-ts-1"
+#define MXT_XIAOMI_POWER_DELAY	150	/* msec */
+#define MXT_XIAOMI_I2C_UV	1800000
+
 /* Command to unlock bootloader */
 #define MXT_UNLOCK_CMD_MSB	0xaa
 #define MXT_UNLOCK_CMD_LSB	0xdc
@@ -324,6 +332,11 @@ struct mxt_data {
 	struct t7_config t7_cfg;
 	struct mxt_dbg dbg;
 	struct gpio_desc *reset_gpio;
+	int xiaomi_reset_gpio;
+	int ldo_gpio;
+	struct regulator *vcc_i2c;
+	struct pinctrl *pinctrl;
+	bool powered;
 
 	/* Cached parameters from object table */
 	u16 T5_address;
@@ -532,6 +545,7 @@ static int mxt_probe_bootloader(struct mxt_data *data, bool alt_address)
 	return 0;
 }
 
+#ifndef CONFIG_TOUCHSCREEN_XIAOMI_NO_FW_UPDATE
 static u8 mxt_get_bootloader_version(struct mxt_data *data, u8 val)
 {
 	struct device *dev = &data->client->dev;
@@ -615,6 +629,7 @@ recheck:
 
 	return 0;
 }
+#endif /* !CONFIG_TOUCHSCREEN_XIAOMI_NO_FW_UPDATE */
 
 static int mxt_send_bootloader_cmd(struct mxt_data *data, bool unlock)
 {
@@ -1242,6 +1257,7 @@ static int mxt_soft_reset(struct mxt_data *data)
 	return 0;
 }
 
+#ifndef CONFIG_TOUCHSCREEN_XIAOMI_NO_FW_UPDATE
 static void mxt_update_crc(struct mxt_data *data, u8 cmd, u8 value)
 {
 	/*
@@ -1259,6 +1275,7 @@ static void mxt_update_crc(struct mxt_data *data, u8 cmd, u8 value)
 	 */
 	mxt_wait_for_completion(data, &data->crc_completion, MXT_CRC_TIMEOUT);
 }
+#endif /* !CONFIG_TOUCHSCREEN_XIAOMI_NO_FW_UPDATE */
 
 static void mxt_calc_crc24(u32 *crc, u8 firstbyte, u8 secondbyte)
 {
@@ -1299,6 +1316,7 @@ static u32 mxt_calculate_crc(u8 *base, off_t start_off, off_t end_off)
 	return crc;
 }
 
+#ifndef CONFIG_TOUCHSCREEN_XIAOMI_NO_FW_UPDATE
 static int mxt_prepare_cfg_mem(struct mxt_data *data, struct mxt_cfg *cfg)
 {
 	struct device *dev = &data->client->dev;
@@ -1592,6 +1610,7 @@ release_raw:
 	kfree(cfg.raw);
 	return ret;
 }
+#endif /* !CONFIG_TOUCHSCREEN_XIAOMI_NO_FW_UPDATE */
 
 static void mxt_free_input_device(struct mxt_data *data)
 {
@@ -2109,11 +2128,13 @@ err_free_mem:
 static int mxt_configure_objects(struct mxt_data *data,
 				 const struct firmware *cfg);
 
+#ifndef CONFIG_TOUCHSCREEN_XIAOMI_NO_FW_UPDATE
 static void mxt_config_cb(const struct firmware *cfg, void *ctx)
 {
 	mxt_configure_objects(ctx, cfg);
 	release_firmware(cfg);
 }
+#endif
 
 static int mxt_initialize(struct mxt_data *data)
 {
@@ -2140,12 +2161,16 @@ static int mxt_initialize(struct mxt_data *data)
 		/* OK, we are in bootloader, see if we can recover */
 		if (++recovery_attempts > 1) {
 			dev_err(&client->dev, "Could not recover from bootloader mode\n");
+#ifdef CONFIG_TOUCHSCREEN_XIAOMI_NO_FW_UPDATE
+			return -ENODEV;
+#else
 			/*
 			 * We can reflash from this state, so do not
 			 * abort initialization.
 			 */
 			data->in_bootloader = true;
 			return 0;
+#endif
 		}
 
 		/* Attempt to exit bootloader into app mode */
@@ -2157,6 +2182,12 @@ static int mxt_initialize(struct mxt_data *data)
 	if (error)
 		return error;
 
+#ifdef CONFIG_TOUCHSCREEN_XIAOMI_NO_FW_UPDATE
+	/* keep the configuration already stored in the controller */
+	error = mxt_configure_objects(data, NULL);
+	if (error)
+		return error;
+#else
 	error = request_firmware_nowait(THIS_MODULE, true, MXT_CFG_NAME,
 					&client->dev, GFP_KERNEL, data,
 					mxt_config_cb);
@@ -2165,6 +2196,7 @@ static int mxt_initialize(struct mxt_data *data)
 			error);
 		return error;
 	}
+#endif
 
 	return 0;
 }
@@ -2649,11 +2681,13 @@ static int mxt_configure_objects(struct mxt_data *data,
 		return error;
 	}
 
+#ifndef CONFIG_TOUCHSCREEN_XIAOMI_NO_FW_UPDATE
 	if (cfg) {
 		error = mxt_update_cfg(data, cfg);
 		if (error)
 			dev_warn(dev, "Error %d updating config\n", error);
 	}
+#endif
 
 	if (data->multitouch) {
 		error = mxt_initialize_input_device(data);
@@ -2748,6 +2782,7 @@ done:
 	return error ?: count;
 }
 
+#ifndef CONFIG_TOUCHSCREEN_XIAOMI_NO_FW_UPDATE
 static int mxt_check_firmware_format(struct device *dev,
 				     const struct firmware *fw)
 {
@@ -2914,17 +2949,22 @@ static ssize_t mxt_update_fw_store(struct device *dev,
 
 	return count;
 }
+#endif /* !CONFIG_TOUCHSCREEN_XIAOMI_NO_FW_UPDATE */
 
 static DEVICE_ATTR(fw_version, S_IRUGO, mxt_fw_version_show, NULL);
 static DEVICE_ATTR(hw_version, S_IRUGO, mxt_hw_version_show, NULL);
 static DEVICE_ATTR(object, S_IRUGO, mxt_object_show, NULL);
+#ifndef CONFIG_TOUCHSCREEN_XIAOMI_NO_FW_UPDATE
 static DEVICE_ATTR(update_fw, S_IWUSR, NULL, mxt_update_fw_store);
+#endif
 
 static struct attribute *mxt_attrs[] = {
 	&dev_attr_fw_version.attr,
 	&dev_attr_hw_version.attr,
 	&dev_attr_object.attr,
+#ifndef CONFIG_TOUCHSCREEN_XIAOMI_NO_FW_UPDATE
 	&dev_attr_update_fw.attr,
+#endif
 	NULL
 };
 
@@ -3039,9 +3079,84 @@ static const struct dmi_system_id chromebook_T9_suspend_dmi[] = {
 	{ }
 };
 
+static void mxt_select_pins(struct mxt_data *data, const char *name)
+{
+	struct pinctrl_state *state;
+
+	if (IS_ERR_OR_NULL(data->pinctrl))
+		return;
+
+	state = pinctrl_lookup_state(data->pinctrl, name);
+	if (!IS_ERR(state))
+		pinctrl_select_state(data->pinctrl, state);
+}
+
+static int mxt_power_on(struct mxt_data *data)
+{
+	struct device *dev = &data->client->dev;
+	struct device_node *np = dev->of_node;
+	int error;
+
+	if (!np || !of_device_is_compatible(np, MXT_XIAOMI_COMPATIBLE))
+		return 0;
+
+	data->xiaomi_reset_gpio = of_get_named_gpio(np, "atmel,reset-gpio", 0);
+	if (!gpio_is_valid(data->xiaomi_reset_gpio))
+		return data->xiaomi_reset_gpio;
+	data->ldo_gpio = of_get_named_gpio(np, "atmel,power_ldo-gpio", 0);
+	if (!gpio_is_valid(data->ldo_gpio))
+		return data->ldo_gpio;
+
+	error = devm_gpio_request_one(dev, data->xiaomi_reset_gpio,
+				      GPIOF_OUT_INIT_LOW, "mxt_reset");
+	if (error)
+		return error;
+	error = devm_gpio_request_one(dev, data->ldo_gpio,
+				      GPIOF_OUT_INIT_LOW, "mxt_ldo");
+	if (error)
+		return error;
+
+	data->vcc_i2c = devm_regulator_get(dev, "vcc_i2c");
+	if (IS_ERR(data->vcc_i2c))
+		return PTR_ERR(data->vcc_i2c);
+	if (regulator_count_voltages(data->vcc_i2c) > 0) {
+		error = regulator_set_voltage(data->vcc_i2c,
+				MXT_XIAOMI_I2C_UV, MXT_XIAOMI_I2C_UV);
+		if (error)
+			return error;
+	}
+	error = regulator_enable(data->vcc_i2c);
+	if (error)
+		return error;
+
+	data->pinctrl = devm_pinctrl_get(dev);
+	mxt_select_pins(data, "pmx_ts_active");
+
+	gpio_set_value_cansleep(data->ldo_gpio, 1);
+	msleep(MXT_XIAOMI_POWER_DELAY);
+	gpio_set_value_cansleep(data->xiaomi_reset_gpio, 1);
+	msleep(MXT_RESET_TIME);
+
+	data->powered = true;
+	return 0;
+}
+
+static void mxt_power_off(struct mxt_data *data)
+{
+	if (!data->powered)
+		return;
+
+	gpio_set_value_cansleep(data->xiaomi_reset_gpio, 0);
+	gpio_set_value_cansleep(data->ldo_gpio, 0);
+	mxt_select_pins(data, "pmx_ts_suspend");
+	regulator_disable(data->vcc_i2c);
+	data->powered = false;
+}
+
 static int mxt_probe(struct i2c_client *client, const struct i2c_device_id *id)
 {
 	struct mxt_data *data;
+	unsigned long irqflags = IRQF_ONESHOT;
 	int error;
 
 	/*
@@ -3099,12 +3214,21 @@ static int mxt_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		return error;
 	}
 
+	error = mxt_power_on(data);
+	if (error) {
+		dev_err(&client->dev, "Failed to power on: %d\n", error);
+		return error;
+	}
+
+	if (of_device_is_compatible(client->dev.of_node, MXT_XIAOMI_COMPATIBLE))
+		irqflags |= IRQF_TRIGGER_LOW;
+
 	error = devm_request_threaded_irq(&client->dev, client->irq,
-					  NULL, mxt_interrupt, IRQF_ONESHOT,
+					  NULL, mxt_interrupt, irqflags,
 					  client->name, data);
 	if (error) {
 		dev_err(&client->dev, "Failed to register interrupt\n");
-		return error;
+		goto err_power_off;
 	}
 
 	disable_irq(client->irq);
@@ -3117,7 +3241,7 @@ static int mxt_probe(struct i2c_client *client, const struct i2c_device_id *id)
 
 	error = mxt_initialize(data);
 	if (error)
-		return error;
+		goto err_power_off;
 
 	error = sysfs_create_group(&client->dev.kobj, &mxt_attr_group);
 	if (error) {
@@ -3131,6 +3255,8 @@ static int mxt_probe(struct i2c_client *client, const struct i2c_device_id *id)
 err_free_object:
 	mxt_free_input_device(data);
 	mxt_free_object_table(data);
+err_power_off:
+	mxt_power_off(data);
 	return error;
 }
 
@@ -3142,6 +3268,7 @@ static int mxt_remove(struct i2c_client *client)
 	sysfs_remove_group(&client->dev.kobj, &mxt_attr_group);
 	mxt_free_input_device(data);
 	mxt_free_object_table(data);
+	mxt_power_off(data);
 
 	return 0;
 }
@@ -3192,6 +3319,7 @@ static SIMPLE_DEV_PM_OPS(mxt_pm_ops, mxt_suspend, mxt_resume);
 
 static const struct of_device_id mxt_of_match[] = {
 	{ .compatible = "atmel,maxtouch", },
+	{ .compatible = MXT_XIAOMI_COMPATIBLE, },
 	/* Compatibles listed below are deprecated */
 	{ .compatible = "atmel,qt602240_ts", },
 	{ .compatible = "atmel,atmel_mxt_ts", },
