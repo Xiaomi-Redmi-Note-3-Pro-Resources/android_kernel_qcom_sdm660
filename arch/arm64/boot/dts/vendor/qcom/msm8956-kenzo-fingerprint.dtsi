@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * FPC1020 fingerprint sensor of Xiaomi Redmi Note 3 (kenzo/kate).
+ *
+ * The node sits at the root, not under soc: the stock Android library looks for
+ * the sensor among the devices in /sys/devices/platform.
+ */
+
+/ {
+	fpc_fpc1020 {
+		compatible = "fpc,fpc1020";
+		fpc,gpio_irq = <&tlmm 106 0>;
+		fpc,gpio_rst = <&tlmm 110 0>;
+		fpc,enable-wakeup;
+		fpc,enable-on-boot;
+		vdd_ana-supply = <&pm8950_l6>;
+		vcc_spi-supply = <&pm8950_l6>;
+		vdd_io-supply = <&pm8950_l6>;
+		pinctrl-names = "fpc1020_reset_reset", "fpc1020_reset_active",
+				"fpc1020_irq_active";
+		pinctrl-0 = <&fpc1020_reset_reset>;
+		pinctrl-1 = <&fpc1020_reset_active>;
+		pinctrl-2 = <&fpc1020_irq_active>;
+	};
+};
+
+&tlmm {
+	fpc1020_reset_reset: fpc1020_reset_reset {
+		mux {
+			pins = "gpio110";
+			function = "gpio";
+		};
+
+		config {
+			pins = "gpio110";
+			drive-strength = <2>;
+			bias-disable;
+			output-low;
+		};
+	};
+
+	fpc1020_reset_active: fpc1020_reset_active {
+		mux {
+			pins = "gpio110";
+			function = "gpio";
+		};
+
+		config {
+			pins = "gpio110";
+			drive-strength = <2>;
+			bias-disable;
+			output-high;
+		};
+	};
+
+	fpc1020_irq_active: fpc1020_irq_active {
+		mux {
+			pins = "gpio106";
+			function = "gpio";
+		};
+
+		config {
+			pins = "gpio106";
+			drive-strength = <2>;
+			bias-pull-down;
+			input-enable;
+		};
+	};
+};
