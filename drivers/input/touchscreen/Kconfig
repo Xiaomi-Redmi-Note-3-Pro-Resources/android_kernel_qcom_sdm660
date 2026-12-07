@@ -1380,6 +1380,15 @@ config TOUCHSCREEN_FT5X06
 	  To compile this driver as a module, choose M here: the
 	  module will be called ft5x06_ts.
 
+config TOUCHSCREEN_FT5X06_GESTURE
+	bool "FocalTech gesture feature support"
+	depends on TOUCHSCREEN_FT5X06
+	help
+	  Say Y here to support the ft5x06 wake gestures, such as double tap
+	  to wake, switched on at run time through the "gesture" class.
+
+	  If unsure, say N.
+
 config TOUCHSCREEN_GEN_VKEYS
 	tristate "Touchscreen Virtual Keys Driver"
 	help
