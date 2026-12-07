@@ -572,4 +572,35 @@
 		qcom,is-pronto-v3;
 		qcom,has-pronto-hw;
 	};
+
+	/* IPA 2.6L carries mobile data (rmnet_ipa0) and tethering */
+	qcom,ipa@07900000 {
+		compatible = "qcom,ipa";
+		reg = <0x07900000 0x4effc>, <0x07904000 0x26934>;
+		reg-names = "ipa-base", "bam-base";
+		interrupts = <GIC_SPI 228 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 230 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "ipa-irq", "bam-irq";
+		qcom,ipa-hw-ver = <6>;
+		qcom,ipa-hw-mode = <0>;
+		qcom,wan-rx-ring-size = <192>;
+		qcom,lan-rx-ring-size = <192>;
+		clocks = <&rpmcc RPM_SMD_IPA_CLK>;
+		clock-names = "core_clk";
+		qcom,ee = <0>;
+		qcom,msm-bus,name = "ipa";
+		qcom,msm-bus,num-cases = <3>;
+		qcom,msm-bus,num-paths = <1>;
+		qcom,msm-bus,vectors-KBps =
+			<90 512 0 0>,
+			<90 512 100000 800000>,
+			<90 512 100000 1200000>;
+		qcom,bus-vector-names = "MIN", "SVS", "PERF";
+	};
+
+	qcom,rmnet-ipa {
+		compatible = "qcom,rmnet-ipa";
+		qcom,rmnet-ipa-ssr;
+		qcom,ipa-loaduC;
+	};
 };
