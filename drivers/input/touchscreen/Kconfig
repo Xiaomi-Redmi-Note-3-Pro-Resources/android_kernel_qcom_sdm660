@@ -1356,4 +1356,39 @@ source "drivers/input/touchscreen/focaltech_touch/Kconfig"
 
 source "drivers/input/touchscreen/nt36xxx/Kconfig"
 
+config TOUCHSCREEN_XIAOMI_NO_FW_UPDATE
+	bool "Never write touch controller firmware or configuration"
+	default n
+	help
+	  Compile out every path in the FocalTech ft5x06 and Atmel maXTouch
+	  drivers that writes controller firmware or configuration: automatic
+	  updates, configuration downloads and their sysfs files. A failed or
+	  mismatched write can leave the touch panel unusable.
+
+	  Say Y on Xiaomi Redmi Note 3. If unsure, say N.
+
+config TOUCHSCREEN_FT5X06
+	tristate "FocalTech touchscreens"
+	depends on I2C
+	help
+	  Say Y here if you have a ft5x06 touchscreen.
+	  Ft5x06 controllers are multi touch controllers which can
+	  report 5 touches at a time.
+
+	  If unsure, say N.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called ft5x06_ts.
+
+config TOUCHSCREEN_GEN_VKEYS
+	tristate "Touchscreen Virtual Keys Driver"
+	help
+	  Say Y here if you want to generate a sysfs entry for virtual
+	  keys on Android.
+
+	  If unsure, say N.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called gen_vkeys.
+
 endif
