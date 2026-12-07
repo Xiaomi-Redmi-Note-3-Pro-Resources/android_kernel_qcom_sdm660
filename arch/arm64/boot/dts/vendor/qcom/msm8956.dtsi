@@ -1151,6 +1151,7 @@
 #include "msm8956-mdss-pll.dtsi"
 #include "msm8956-mdss.dtsi"
 #include "msm8956-gpu.dtsi"
+#include "msm8956-remoteproc.dtsi"
 #include "pm8950.dtsi"
 #include "pmi8950.dtsi"
 #include "msm-pm8004.dtsi"
