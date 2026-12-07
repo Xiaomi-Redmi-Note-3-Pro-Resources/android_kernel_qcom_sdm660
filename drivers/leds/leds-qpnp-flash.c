@@ -1249,7 +1249,7 @@ static int qpnp_flash_led_prepare_v1(struct led_trigger *trig, int options,
 		}
 	}
 
-	if (options & QUERY_MAX_CURRENT) {
+	if (options & QUERY_MAX_AVAIL_CURRENT) {
 		rc = qpnp_flash_led_get_max_avail_current(flash_node, led);
 		if (rc < 0) {
 			dev_err(&led->pdev->dev,
