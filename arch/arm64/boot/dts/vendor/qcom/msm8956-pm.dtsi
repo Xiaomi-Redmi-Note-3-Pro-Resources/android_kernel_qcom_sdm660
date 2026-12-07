@@ -59,6 +59,11 @@
 				qcom,notify-rpm;
 				qcom,is-reset;
 				qcom,reset-level = <LPM_RESET_LVL_PC>;
+				/*
+				 * Suspend into the RPM's lowest voltage state
+				 * hangs about one sleep in four; idle never did.
+				 */
+				qcom,suspend-disabled;
 			};
 
 			qcom,pm-cluster@0{
