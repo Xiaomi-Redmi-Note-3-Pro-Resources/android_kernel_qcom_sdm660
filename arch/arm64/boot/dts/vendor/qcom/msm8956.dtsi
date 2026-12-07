@@ -736,6 +736,12 @@
 		status = "disabled";
 	};
 
+	/* the core every BAM registers with: BLSP DMA, the USB BAM and IPA */
+	qcom,sps {
+		compatible = "qcom,msm-sps-4k";
+		qcom,pipe-attr-ee;
+	};
+
 	dma_blsp1: qcom,sps-dma@7884000 { /* BLSP1 */
 		#dma-cells = <4>;
 		compatible = "qcom,sps-dma";
