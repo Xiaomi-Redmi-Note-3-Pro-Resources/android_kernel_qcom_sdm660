@@ -231,6 +231,15 @@
 				type = "passive";
 			};
 		};
+
+		cooling-maps {
+			gpu_cdev0 {
+				trip = <&gpu_step_gpu_step_trip>;
+				cooling-device =
+					<&msm_gpu THERMAL_NO_LIMIT
+						THERMAL_NO_LIMIT>;
+			};
+		};
 	};
 
 	hexa-cpu-max-step {
@@ -472,6 +481,11 @@
 				trip = <&aoss0_lowf_aoss_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
 			};
+
+			gpu_vdd_cdev {
+				trip = <&aoss0_lowf_aoss_trip>;
+				cooling-device = <&msm_gpu 2 2>;
+			};
 		};
 	};
 
@@ -501,6 +515,11 @@
 			cx_vdd_cdev {
 				trip = <&mdm_core_lowf_mdm_core_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
+			};
+
+			gpu_vdd_cdev {
+				trip = <&mdm_core_lowf_mdm_core_trip>;
+				cooling-device = <&msm_gpu 2 2>;
 			};
 		};
 	};
@@ -532,6 +551,11 @@
 				trip = <&qdsp_lowf_qdsp_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
 			};
+
+			gpu_vdd_cdev {
+				trip = <&qdsp_lowf_qdsp_trip>;
+				cooling-device = <&msm_gpu 2 2>;
+			};
 		};
 	};
 
@@ -561,6 +585,11 @@
 			cx_vdd_cdev {
 				trip = <&camera_lowf_camera_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
+			};
+
+			gpu_vdd_cdev {
+				trip = <&camera_lowf_camera_trip>;
+				cooling-device = <&msm_gpu 2 2>;
 			};
 		};
 	};
@@ -592,6 +621,11 @@
 				trip = <&apc1_cpu0_lowf_apc1_cpu0_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
 			};
+
+			gpu_vdd_cdev {
+				trip = <&apc1_cpu0_lowf_apc1_cpu0_trip>;
+				cooling-device = <&msm_gpu 2 2>;
+			};
 		};
 	};
 
@@ -621,6 +655,11 @@
 			cx_vdd_cdev {
 				trip = <&apc1_cpu1_lowf_apc1_cpu1_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
+			};
+
+			gpu_vdd_cdev {
+				trip = <&apc1_cpu1_lowf_apc1_cpu1_trip>;
+				cooling-device = <&msm_gpu 2 2>;
 			};
 		};
 	};
@@ -652,6 +691,11 @@
 				trip = <&apc1_cpu2_lowf_apc1_cpu2_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
 			};
+
+			gpu_vdd_cdev {
+				trip = <&apc1_cpu2_lowf_apc1_cpu2_trip>;
+				cooling-device = <&msm_gpu 2 2>;
+			};
 		};
 	};
 
@@ -681,6 +725,11 @@
 			cx_vdd_cdev {
 				trip = <&apc1_cpu3_lowf_apc1_cpu3_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
+			};
+
+			gpu_vdd_cdev {
+				trip = <&apc1_cpu3_lowf_apc1_cpu3_trip>;
+				cooling-device = <&msm_gpu 2 2>;
 			};
 		};
 	};
@@ -712,6 +761,11 @@
 				trip = <&apc1_l2_lowf_apc1_l2_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
 			};
+
+			gpu_vdd_cdev {
+				trip = <&apc1_l2_lowf_apc1_l2_trip>;
+				cooling-device = <&msm_gpu 2 2>;
+			};
 		};
 	};
 
@@ -742,6 +796,11 @@
 				trip = <&cpuss0_lowf_cpuss0_lowf_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
 			};
+
+			gpu_vdd_cdev {
+				trip = <&cpuss0_lowf_cpuss0_lowf_trip>;
+				cooling-device = <&msm_gpu 2 2>;
+			};
 		};
 	};
 
@@ -771,6 +830,11 @@
 			cx_vdd_cdev {
 				trip = <&gpu_lowf_gpu_lowf_trip>;
 				cooling-device = <&pm8950_cx_cdev 0 0>;
+			};
+
+			gpu_vdd_cdev {
+				trip = <&gpu_lowf_gpu_lowf_trip>;
+				cooling-device = <&msm_gpu 2 2>;
 			};
 		};
 	};

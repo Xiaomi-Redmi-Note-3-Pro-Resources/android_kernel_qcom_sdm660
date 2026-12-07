@@ -488,6 +488,8 @@
 		clocks = <&rpmcc RPM_SMD_XO_CLK_SRC>;
 		clock-names = "bi_tcxo";
 		vdd_dig-supply = <&pm8950_s2_level>;
+		vdd_gfx-supply = <&gfx_vreg_corner>;
+		qcom,gcc_oxili_gfx3d_clk-opp-handle = <&msm_gpu>;
 		#clock-cells = <1>;
 		#reset-cells = <1>;
 	};
@@ -1080,6 +1082,7 @@
 #include "msm-gdsc-8916.dtsi"
 #include "msm8956-mdss-pll.dtsi"
 #include "msm8956-mdss.dtsi"
+#include "msm8956-gpu.dtsi"
 #include "pm8950.dtsi"
 #include "pmi8950.dtsi"
 #include "msm-pm8004.dtsi"
@@ -1096,6 +1099,7 @@
 	clock-names = "core_root_clk", "gmem_clk";
 	clocks = <&clock_gcc GCC_GFX3D_CLK_SRC>,
 		 <&clock_gcc GCC_GFX3D_OXILI_GMEM_CLK>;
+	parent-supply = <&gfx_vreg_corner>;
 	qcom,enable-root-clk;
 	status = "okay";
 };

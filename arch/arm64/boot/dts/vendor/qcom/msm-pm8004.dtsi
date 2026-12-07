@@ -33,5 +33,17 @@
 		reg = <5 SPMI_USID>;
 		#address-cells = <1>;
 		#size-cells = <1>;
+
+		pm8004_regulators: regulators {
+			compatible = "qcom,pm8004-regulators";
+
+			pm8004_s5: s5 {
+				regulator-name = "pm8004_s5";
+				regulator-min-microvolt = <500000>;
+				regulator-max-microvolt = <1165000>;
+				regulator-enable-ramp-delay = <500>;
+				regulator-initial-mode = <2>;
+			};
+		};
 	};
 };
