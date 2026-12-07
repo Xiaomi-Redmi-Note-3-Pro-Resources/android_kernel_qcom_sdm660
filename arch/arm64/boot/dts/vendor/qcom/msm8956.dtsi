@@ -1078,6 +1078,8 @@
 #include "msm8956-ion.dtsi"
 #include "msm-arm-smmu-8976.dtsi"
 #include "msm-gdsc-8916.dtsi"
+#include "msm8956-mdss-pll.dtsi"
+#include "msm8956-mdss.dtsi"
 #include "pm8950.dtsi"
 #include "pmi8950.dtsi"
 #include "msm-pm8004.dtsi"

@@ -49,3 +49,21 @@
 		< 1747200000 6>,
 		< 1804800000 7>;
 };
+
+&mdss_dsi {
+	/delete-property/ qcom,split-dsi-independent-pll;
+};
+
+&mdss_dsi0_pll {
+	qcom,dsi-pll-ssc-en;
+	qcom,dsi-pll-ssc-mode = "down-spread";
+	qcom,ssc-frequency-hz = <30000>;
+	qcom,ssc-ppm = <5000>;
+};
+
+&mdss_dsi1_pll {
+	qcom,dsi-pll-ssc-en;
+	qcom,dsi-pll-ssc-mode = "down-spread";
+	qcom,ssc-frequency-hz = <30000>;
+	qcom,ssc-ppm = <5000>;
+};

@@ -159,5 +159,63 @@
 				};
 			};
 		};
+
+		pmx_mdss: pmx_mdss {
+			mdss_dsi_active: mdss_dsi_active {
+				mux {
+					pins = "gpio25", "gpio66", "gpio107", "gpio108";
+					function = "gpio";
+				};
+
+				config {
+					pins = "gpio25", "gpio66", "gpio107", "gpio108";
+					drive-strength = <2>;
+					bias-disable;
+					output-high;
+				};
+			};
+
+			mdss_dsi_suspend: mdss_dsi_suspend {
+				mux {
+					pins = "gpio25", "gpio66", "gpio107", "gpio108";
+					function = "gpio";
+				};
+
+				config {
+					pins = "gpio25", "gpio66", "gpio107", "gpio108";
+					drive-strength = <2>;
+					bias-disable;
+					output-low;
+				};
+			};
+		};
+
+		pmx_mdss_te: pmx_mdss_te {
+			mdss_te_active: mdss_te_active {
+				mux {
+					pins = "gpio24";
+					function = "mdp_vsync";
+				};
+
+				config {
+					pins = "gpio24";
+					drive-strength = <2>;
+					bias-pull-down;
+				};
+			};
+
+			mdss_te_suspend: mdss_te_suspend {
+				mux {
+					pins = "gpio24";
+					function = "mdp_vsync";
+				};
+
+				config {
+					pins = "gpio24";
+					drive-strength = <2>;
+					bias-pull-down;
+				};
+			};
+		};
 	};
 };

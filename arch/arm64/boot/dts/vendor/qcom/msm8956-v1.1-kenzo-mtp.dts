@@ -5,6 +5,7 @@
 #include "msm8956-v1.1.dtsi"
 #include "msm8956-kenzo-memory.dtsi"
 #include "msm8956-kenzo-batterydata.dtsi"
+#include "msm8956-kenzo-mdss.dtsi"
 
 / {
 	model = "Xiaomi Redmi Note 3 (kenzo/kate), MSM8956 v1.1";

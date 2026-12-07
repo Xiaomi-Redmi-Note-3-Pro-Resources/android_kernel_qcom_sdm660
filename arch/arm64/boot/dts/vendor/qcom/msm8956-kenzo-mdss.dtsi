@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Display, panels and backlight for Xiaomi Redmi Note 3 (kenzo/kate).
+ */
+
+#include "dsi-panel-kenzo-boe-nt35532-1080p-video.dtsi"
+#include "dsi-panel-kenzo-sharp-r63315-1080p-video.dtsi"
+#include "dsi-panel-kenzo-tianma-nt35596-1080p-video.dtsi"
+
+&mdss_mdp {
+	qcom,mdss-pref-prim-intf = "dsi";
+};
+
+&mdss_dsi {
+	hw-config = "single_dsi";
+};
+
+/*
+ * Stock has no kernel splash logo. With it, the logo is scanned out before the
+ * display's IOMMU mapping exists.
+ */
+&mdss_fb0 {
+	/delete-property/ qcom,mdss-fb-splash-logo-enabled;
+};
+
+&mdss_dsi0 {
+	pinctrl-names = "mdss_default", "mdss_sleep";
+	pinctrl-0 = <&mdss_dsi_active &mdss_te_active>;
+	pinctrl-1 = <&mdss_dsi_suspend &mdss_te_suspend>;
+	qcom,dsi-pref-prim-pan = <&dsi_tianma_nt35596_1080_vid>;
+
+	qcom,platform-reset-gpio = <&tlmm 25 0>;
+	qcom,platform-bklight-en-gpio = <&tlmm 66 0>;
+	qcom,panel-mode-gpio = <&tlmm 108 0>;
+};
+
+&mdss_dsi1 {
+	pinctrl-names = "mdss_default", "mdss_sleep";
+	pinctrl-0 = <&mdss_dsi_active &mdss_te_active>;
+	pinctrl-1 = <&mdss_dsi_suspend &mdss_te_suspend>;
+
+	qcom,platform-reset-gpio = <&tlmm 25 0>;
+	qcom,platform-bklight-en-gpio = <&tlmm 66 0>;
+	qcom,panel-mode-gpio = <&tlmm 107 0>;
+};
+
+/* Stock panels do not switch the controller's vdd rail. */
+&dsi_panel_pwr_supply {
+	/delete-node/ qcom,panel-supply-entry@0;
+};
+
+&labibb {
+	status = "ok";
+};
+
+&ibb_regulator {
+	qcom,qpnp-ibb-discharge-resistor = <32>;
+};
+
+&lab_regulator {
+	qcom,qpnp-lab-max-precharge-time = <300>;
+};
+
+&wled {
+	qcom,dim-method = "linear";
+	qcom,en-phase-stag;
+	qcom,ibb-pwrup-dly = <8>;
+	/delete-property/ qcom,en-ext-pfet-sc-pro;
+};
