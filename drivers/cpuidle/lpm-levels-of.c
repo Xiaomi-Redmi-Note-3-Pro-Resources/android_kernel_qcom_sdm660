@@ -300,6 +300,8 @@ int create_cluster_lvl_nodes(struct lpm_cluster *p, struct kobject *kobj)
 				(void *)p, 0, false);
 		if (ret)
 			return ret;
+		p->levels[i].available.suspend_enabled =
+					!p->levels[i].suspend_disabled;
 	}
 
 	list_for_each_entry(child, &p->child, list) {
@@ -429,6 +431,7 @@ static int parse_cluster_level(struct device_node *dn,
 	}
 
 	level->notify_rpm = of_property_read_bool(dn, "qcom,notify-rpm");
+	level->suspend_disabled = of_property_read_bool(dn, "qcom,suspend-disabled");
 
 	ret = parse_power_params(dn, &level->pwr);
 	if (ret) {

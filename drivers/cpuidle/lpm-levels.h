@@ -73,6 +73,7 @@ struct lpm_cluster_level {
 	struct cpumask num_cpu_votes;
 	struct power_params pwr;
 	bool notify_rpm;
+	bool suspend_disabled;
 	bool sync_level;
 	struct lpm_level_avail available;
 	unsigned int psci_id;

@@ -58,6 +58,9 @@ Optional properties:
  Optional properties:
 	- qcom,notify-rpm: When set, the driver configures the sleep and wake
 	sets. It also configures the next wakeup time for APPS.
+	- qcom,suspend-disabled: When set, system suspend never selects this
+	level. It stays available to cpuidle and can be switched back on in
+	suspend_enabled.
 	- qcom,is-reset: This boolean property tells whether cluster level need
 	power management notifications to be sent out or not for the drivers to
 	prepare for cluster collapse.
