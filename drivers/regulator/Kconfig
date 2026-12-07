@@ -1075,6 +1075,14 @@ config REGULATOR_CPR
 	  to voltage value before writing to a voltage regulator API, such as
 	  that provided by spm-regulator driver.
 
+config REGULATOR_CPR2_GFX
+	bool "CPR2 regulator driver for GFX"
+	depends on OF
+	help
+	  This driver supports Qualcomm Technologies, Inc. Core Power
+	  Reduction (CPR) version 2 controller used to manage the graphics
+	  rail on MSM8956/MSM8976 SoCs.
+
 config REGULATOR_CPR3
 	bool "CPR3 regulator core support"
 	help
