@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * Thermal zones of the msm-4.9 msm8956 devicetree. Frequency limits follow with
- * CPU scaling, GPU entries with the GPU and modem entries with the modem.
+ * Thermal zones of the msm-4.9 msm8956 devicetree.
  */
 
 &soc {
@@ -46,6 +45,35 @@
 		cpu7_isolate: cpu7-isolate {
 			qcom,cpu = <&CPU7>;
 			#cooling-cells = <2>;
+		};
+	};
+
+	/* the modem's own mitigations, set over QMI */
+	qmi-tmd-devices {
+		compatible = "qcom,qmi-cooling-devices";
+
+		modem {
+			qcom,instance-id = <0x0>;
+
+			modem_pa: modem_pa {
+				qcom,qmi-dev-name = "pa";
+				#cooling-cells = <2>;
+			};
+
+			modem_proc: modem_proc {
+				qcom,qmi-dev-name = "modem";
+				#cooling-cells = <2>;
+			};
+
+			modem_current: modem_current {
+				qcom,qmi-dev-name = "modem_current";
+				#cooling-cells = <2>;
+			};
+
+			modem_vdd: modem_vdd {
+				qcom,qmi-dev-name = "cpuv_restriction_cold";
+				#cooling-cells = <2>;
+			};
 		};
 	};
 
@@ -486,6 +514,11 @@
 				trip = <&aoss0_lowf_aoss_trip>;
 				cooling-device = <&msm_gpu 2 2>;
 			};
+
+			modem_vdd_cdev {
+				trip = <&aoss0_lowf_aoss_trip>;
+				cooling-device = <&modem_vdd 0 0>;
+			};
 		};
 	};
 
@@ -520,6 +553,11 @@
 			gpu_vdd_cdev {
 				trip = <&mdm_core_lowf_mdm_core_trip>;
 				cooling-device = <&msm_gpu 2 2>;
+			};
+
+			modem_vdd_cdev {
+				trip = <&mdm_core_lowf_mdm_core_trip>;
+				cooling-device = <&modem_vdd 0 0>;
 			};
 		};
 	};
@@ -556,6 +594,11 @@
 				trip = <&qdsp_lowf_qdsp_trip>;
 				cooling-device = <&msm_gpu 2 2>;
 			};
+
+			modem_vdd_cdev {
+				trip = <&qdsp_lowf_qdsp_trip>;
+				cooling-device = <&modem_vdd 0 0>;
+			};
 		};
 	};
 
@@ -590,6 +633,11 @@
 			gpu_vdd_cdev {
 				trip = <&camera_lowf_camera_trip>;
 				cooling-device = <&msm_gpu 2 2>;
+			};
+
+			modem_vdd_cdev {
+				trip = <&camera_lowf_camera_trip>;
+				cooling-device = <&modem_vdd 0 0>;
 			};
 		};
 	};
@@ -626,6 +674,11 @@
 				trip = <&apc1_cpu0_lowf_apc1_cpu0_trip>;
 				cooling-device = <&msm_gpu 2 2>;
 			};
+
+			modem_vdd_cdev {
+				trip = <&apc1_cpu0_lowf_apc1_cpu0_trip>;
+				cooling-device = <&modem_vdd 0 0>;
+			};
 		};
 	};
 
@@ -660,6 +713,11 @@
 			gpu_vdd_cdev {
 				trip = <&apc1_cpu1_lowf_apc1_cpu1_trip>;
 				cooling-device = <&msm_gpu 2 2>;
+			};
+
+			modem_vdd_cdev {
+				trip = <&apc1_cpu1_lowf_apc1_cpu1_trip>;
+				cooling-device = <&modem_vdd 0 0>;
 			};
 		};
 	};
@@ -696,6 +754,11 @@
 				trip = <&apc1_cpu2_lowf_apc1_cpu2_trip>;
 				cooling-device = <&msm_gpu 2 2>;
 			};
+
+			modem_vdd_cdev {
+				trip = <&apc1_cpu2_lowf_apc1_cpu2_trip>;
+				cooling-device = <&modem_vdd 0 0>;
+			};
 		};
 	};
 
@@ -730,6 +793,11 @@
 			gpu_vdd_cdev {
 				trip = <&apc1_cpu3_lowf_apc1_cpu3_trip>;
 				cooling-device = <&msm_gpu 2 2>;
+			};
+
+			modem_vdd_cdev {
+				trip = <&apc1_cpu3_lowf_apc1_cpu3_trip>;
+				cooling-device = <&modem_vdd 0 0>;
 			};
 		};
 	};
@@ -766,6 +834,11 @@
 				trip = <&apc1_l2_lowf_apc1_l2_trip>;
 				cooling-device = <&msm_gpu 2 2>;
 			};
+
+			modem_vdd_cdev {
+				trip = <&apc1_l2_lowf_apc1_l2_trip>;
+				cooling-device = <&modem_vdd 0 0>;
+			};
 		};
 	};
 
@@ -801,6 +874,11 @@
 				trip = <&cpuss0_lowf_cpuss0_lowf_trip>;
 				cooling-device = <&msm_gpu 2 2>;
 			};
+
+			modem_vdd_cdev {
+				trip = <&cpuss0_lowf_cpuss0_lowf_trip>;
+				cooling-device = <&modem_vdd 0 0>;
+			};
 		};
 	};
 
@@ -835,6 +913,11 @@
 			gpu_vdd_cdev {
 				trip = <&gpu_lowf_gpu_lowf_trip>;
 				cooling-device = <&msm_gpu 2 2>;
+			};
+
+			modem_vdd_cdev {
+				trip = <&gpu_lowf_gpu_lowf_trip>;
+				cooling-device = <&modem_vdd 0 0>;
 			};
 		};
 	};
