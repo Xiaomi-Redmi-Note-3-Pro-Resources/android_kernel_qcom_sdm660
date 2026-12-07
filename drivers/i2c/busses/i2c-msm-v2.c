@@ -1042,6 +1042,44 @@ static int i2c_msm_blk_xfer(struct i2c_msm_ctrl *ctrl)
 }
 
 /*
+ * Client buffers need not be DMA-safe, and with VMAP_STACK one on the stack is
+ * not even in the linear map: give the DMA engine a heap copy of those.
+ */
+static int i2c_msm_dma_map_buf(struct device *dev, struct i2c_msm_dma_mem *mem,
+			       size_t len, enum dma_data_direction dir,
+			       u8 **client_buf)
+{
+	*client_buf = NULL;
+	if (!virt_addr_valid(mem->vrtl_addr)) {
+		*client_buf = mem->vrtl_addr;
+		mem->vrtl_addr = kmemdup(*client_buf, len, GFP_ATOMIC);
+		if (!mem->vrtl_addr)
+			return -ENOMEM;
+	}
+
+	mem->phy_addr = dma_map_single(dev, mem->vrtl_addr, len, dir);
+	if (dma_mapping_error(dev, mem->phy_addr)) {
+		if (*client_buf)
+			kfree(mem->vrtl_addr);
+		return -EFAULT;
+	}
+
+	return 0;
+}
+
+static void i2c_msm_dma_unmap_buf(struct device *dev,
+				  struct i2c_msm_dma_buf *buf)
+{
+	dma_unmap_single(dev, buf->ptr.phy_addr, buf->len, buf->dma_dir);
+	if (!buf->client_buf)
+		return;
+
+	if (buf->dma_dir == DMA_FROM_DEVICE)
+		memcpy(buf->client_buf, buf->ptr.vrtl_addr, buf->len);
+	kfree(buf->ptr.vrtl_addr);
+}
+
+/*
  * i2c_msm_dma_xfer_prepare: map DMA buffers, and create tags.
  * @return zero on success or negative error value
  */
@@ -1056,6 +1094,8 @@ static int i2c_msm_dma_xfer_prepare(struct i2c_msm_ctrl *ctrl)
 	struct i2c_msg         *cur_msg;
 	enum dma_data_direction buf_dma_dirctn;
 	struct i2c_msm_dma_mem  data;
+	u8        *client_buf;
+	int        ret;
 	u8        *tag_arr_itr_vrtl_addr;
 	dma_addr_t tag_arr_itr_phy_addr;
 
@@ -1100,16 +1140,15 @@ static int i2c_msm_dma_xfer_prepare(struct i2c_msm_ctrl *ctrl)
 		    (tx->desc_cnt_cur >= I2C_MSM_DMA_TX_SZ))
 			return -ENOMEM;
 
-		data.phy_addr = dma_map_single(ctrl->dev, data.vrtl_addr,
-						buf->len, buf_dma_dirctn);
-
-		if (dma_mapping_error(ctrl->dev, data.phy_addr)) {
+		ret = i2c_msm_dma_map_buf(ctrl->dev, &data, buf->len,
+					  buf_dma_dirctn, &client_buf);
+		if (ret) {
 			dev_err(ctrl->dev,
-			  "error DMA mapping DMA buffers, err:%lld buf_vrtl:0x%pK data_len:%d dma_dir:%s\n",
-			  (u64) data.phy_addr, data.vrtl_addr, buf->len,
+			  "error DMA mapping DMA buffers, err:%d data_len:%d dma_dir:%s\n",
+			  ret, buf->len,
 			  ((buf_dma_dirctn == DMA_FROM_DEVICE)
 				? "DMA_FROM_DEVICE" : "DMA_TO_DEVICE"));
-			return -EFAULT;
+			return ret;
 		}
 
 		/* copy 8 bytes. Only tag.len bytes will be used */
@@ -1126,6 +1165,7 @@ static int i2c_msm_dma_xfer_prepare(struct i2c_msm_ctrl *ctrl)
 		 */
 		*dma_buf = (struct i2c_msm_dma_buf) {
 			.ptr      = data,
+			.client_buf = client_buf,
 			.len      = buf->len,
 			.dma_dir  = buf_dma_dirctn,
 			.is_rx    = buf->is_rx,
@@ -1150,8 +1190,7 @@ static void i2c_msm_dma_xfer_unprepare(struct i2c_msm_ctrl *ctrl)
 	struct i2c_msm_dma_buf *buf_itr = ctrl->xfer.dma.buf_arr;
 
 	for (i = 0 ; i < ctrl->xfer.dma.buf_arr_cnt ; ++i, ++buf_itr)
-		dma_unmap_single(ctrl->dev, buf_itr->ptr.phy_addr, buf_itr->len,
-							buf_itr->dma_dir);
+		i2c_msm_dma_unmap_buf(ctrl->dev, buf_itr);
 }
 
 static void i2c_msm_dma_callback_tx_complete(void *dma_async_param)

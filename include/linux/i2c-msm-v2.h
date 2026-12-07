@@ -266,9 +266,11 @@ struct i2c_msm_dma_tag {
 /*
  * i2c_msm_dma_buf: dma mapped pointer to i2c_msg data buffer and related tag
  * @vir_addr ptr to i2c_msg buf beginning or with offset (when buf len > 256)
+ * @client_buf the client's address when ptr is a heap copy of it, else NULL
  */
 struct i2c_msm_dma_buf {
 	struct i2c_msm_dma_mem   ptr;
+	u8                      *client_buf;
 	enum dma_data_direction  dma_dir;
 	size_t                   len;
 	bool                     is_rx;
