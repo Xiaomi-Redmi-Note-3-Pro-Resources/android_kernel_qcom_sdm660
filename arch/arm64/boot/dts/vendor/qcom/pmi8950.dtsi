@@ -153,7 +153,7 @@
 					"otst3";
 			};
 
-			qcom,smbcharger-boost-otg {
+			smbcharger_charger_otg: qcom,smbcharger-boost-otg {
 				regulator-name = "smbcharger_charger_otg";
 			};
 		};

@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * USB of Xiaomi Redmi Note 3 (kenzo/kate): GPIO 17 switches the connector's ID
+ * line to the PMIC, as the stock kernel set it.
+ */
+
+&usb_otg {
+	qcom,usbid-switch = <&tlmm 17 0>;
+};

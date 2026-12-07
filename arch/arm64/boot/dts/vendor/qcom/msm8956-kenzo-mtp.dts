@@ -9,6 +9,7 @@
 #include "msm8956-kenzo-touch.dtsi"
 #include "msm8956-kenzo-ir.dtsi"
 #include "msm8956-kenzo-fingerprint.dtsi"
+#include "msm8956-kenzo-usb.dtsi"
 
 / {
 	model = "Xiaomi Redmi Note 3 (kenzo/kate), MSM8956";
