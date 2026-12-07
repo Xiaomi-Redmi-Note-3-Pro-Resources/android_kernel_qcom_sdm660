@@ -512,6 +512,12 @@ static irqreturn_t msm_mpm_irq(int irq, void *dev_id)
 
 		}
 
+		/*
+		 * Clear the latched wakeup after dispatching it, as msm-4.9's
+		 * mpm.c does. Without this the bit stays set until the next
+		 * sleep entry clears the register.
+		 */
+		msm_mpm_write(MPM_REG_STATUS, i, 0);
 	}
 	return IRQ_HANDLED;
 }
