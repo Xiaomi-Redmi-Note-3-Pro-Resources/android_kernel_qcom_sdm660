@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * IR blaster of Xiaomi Redmi Note 3 (kenzo/kate).
+ *
+ * As on the stock device tree: PMI8950 LPG channel 0 in PWM mode drives the
+ * IR LED through DTEST line 1, which comes out on PMI8950 GPIO 1, and the LED
+ * is powered from PM8950 L10 (2.8 V) only while a code is sent.
+ */
+
+/ {
+	pwm_ir {
+		compatible = "pwm-ir-tx";
+		pwms = <&pmi8950_pwm 0 0>;
+		vdd-supply = <&pm8950_l10>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&pmi_ir_dtest>;
+	};
+};
+
+&pmi8950_pwm {
+	status = "okay";
+	qcom,period = <4000000>;
+	qcom,mode-select = <0>;
+	qcom,dtest-line = <1>;
+	qcom,dtest-output = <1>;
+
+	qcom,pwm {
+		label = "pwm";
+		qcom,duty = <2000000>;
+	};
+};
+
+&pmi8950_gpios {
+	pmi_ir_dtest: pmi8950_gpio1_ir {
+		pins = "gpio1";
+		function = "dtest1";
+		output-enable;
+		bias-disable;
+		power-source = <0>;
+		qcom,drive-strength = <3>;
+	};
+};
