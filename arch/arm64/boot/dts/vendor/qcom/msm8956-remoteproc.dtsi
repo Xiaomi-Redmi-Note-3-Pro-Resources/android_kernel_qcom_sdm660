@@ -170,6 +170,10 @@
 				qcom,low-latency;
 			};
 
+			qcom,apr_tal_rpmsg {
+				qcom,smd-channels = "apr_audio_svc";
+			};
+
 			qcom,diag {
 				qcom,smd-channels = "DIAG";
 			};
@@ -385,5 +389,15 @@
 		qcom,smem-state-names = "qcom,force-stop";
 
 		memory-region = <&reloc_mem>;
+	};
+
+	/* init writes boot_adsp; the sensors run on the ADSP */
+	qcom,msm-adsp-loader {
+		compatible = "qcom,adsp-loader";
+		qcom,adsp-state = <0>;
+	};
+
+	qcom,msm-ssc-sensors {
+		compatible = "qcom,msm-ssc-sensors";
 	};
 };
