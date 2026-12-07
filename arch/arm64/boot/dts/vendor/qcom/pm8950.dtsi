@@ -348,6 +348,17 @@
 			gpio-controller;
 			#gpio-cells = <2>;
 			qcom,gpios-disallowed = <3>;
+
+			tasha_mclk {
+				tasha_mclk_default: tasha_mclk_default {
+					pins = "gpio1";
+					function = "func1";
+					qcom,drive-strength = <2>;
+					power-source = <2>;
+					bias-disable;
+					output-low;
+				};
+			};
 		};
 	};
 
@@ -361,7 +372,7 @@
 
 &soc {
 	/* codec LDO switch, on from boot as in msm-4.9 */
-	eldo2 {
+	eldo2_8976: eldo2 {
 		compatible = "regulator-fixed";
 		regulator-name = "eldo2_8976";
 		startup-delay-us = <0>;

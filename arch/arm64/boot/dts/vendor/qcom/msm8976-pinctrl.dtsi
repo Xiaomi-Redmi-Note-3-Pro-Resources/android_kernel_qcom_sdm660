@@ -444,4 +444,110 @@
 			};
 		};
 	};
+
+	wcd9xxx_intr {
+		wcd_intr_default: wcd_intr_default {
+			mux {
+				pins = "gpio120";
+				function = "gpio";
+			};
+
+			config {
+				pins = "gpio120";
+				drive-strength = <2>;
+				bias-pull-down;
+				input-enable;
+			};
+		};
+	};
+
+	cdc_rst_n {
+		cdc_rst_n_active: cdc_rst_n_active {
+			mux {
+				pins = "gpio133";
+				function = "gpio";
+			};
+
+			config {
+				pins = "gpio133";
+				drive-strength = <16>;
+				bias-disable;
+				output-high;
+			};
+		};
+
+		cdc_rst_n_sleep: cdc_rst_n_sleep {
+			mux {
+				pins = "gpio133";
+				function = "gpio";
+			};
+
+			config {
+				pins = "gpio133";
+				drive-strength = <2>;
+				bias-disable;
+				output-low;
+			};
+		};
+	};
+
+	us_euro_sw_pinctrl {
+		us_euro_sw_active: us_euro_sw_active {
+			mux {
+				pins = "gpio144";
+				function = "gpio";
+			};
+
+			config {
+				pins = "gpio144";
+				drive-strength = <2>;
+				bias-disable;
+				output-high;
+			};
+		};
+
+		us_euro_sw_sleep: us_euro_sw_sleep {
+			mux {
+				pins = "gpio144";
+				function = "gpio";
+			};
+
+			config {
+				pins = "gpio144";
+				drive-strength = <2>;
+				bias-disable;
+				output-low;
+			};
+		};
+	};
+
+	spkr_lines {
+		spkr_lines_on: spkr_lines_on {
+			mux {
+				pins = "gpio132";
+				function = "gpio";
+			};
+
+			config {
+				pins = "gpio132";
+				drive-strength = <8>;
+				bias-disable;
+				output-high;
+			};
+		};
+
+		spkr_lines_off: spkr_lines_off {
+			mux {
+				pins = "gpio132";
+				function = "gpio";
+			};
+
+			config {
+				pins = "gpio132";
+				drive-strength = <2>;
+				bias-pull-down;
+				output-low;
+			};
+		};
+	};
 };

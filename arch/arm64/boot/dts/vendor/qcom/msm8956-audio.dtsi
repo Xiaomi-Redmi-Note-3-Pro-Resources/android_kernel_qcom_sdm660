@@ -1,0 +1,241 @@
+#include "msm-audio-lpass.dtsi"
+
+&soc {
+	audio_apr: qcom,msm-audio-apr {
+		compatible = "qcom,msm-audio-apr";
+		qcom,subsys-name = "apr_adsp";
+
+		msm_audio_apr_dummy {
+			compatible = "qcom,msm-audio-apr-dummy";
+		};
+	};
+
+	cpe: qcom,msm-cpe-lsm {
+		compatible = "qcom,msm-cpe-lsm";
+	};
+
+	wcd9xxx_intc: wcd9xxx-irq {
+		compatible = "qcom,wcd9xxx-irq";
+		interrupt-controller;
+		#interrupt-cells = <1>;
+		interrupt-parent = <&tlmm>;
+		qcom,gpio-connect = <&tlmm 120 0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&wcd_intr_default>;
+	};
+
+	clock_audio: audio_ext_clk {
+		compatible = "qcom,audio-ref-clk";
+		qcom,use-pinctrl = <1>;
+		qcom,codec-ext-clk-src = <14>;
+		clock-names = "osr_clk";
+		qcom,node_has_rpm_clock;
+		qcom,audio-ref-clk-gpio = <&pm8950_gpios 1 0>;
+		#clock-cells = <1>;
+		pinctrl-names = "active", "sleep";
+		pinctrl-0 = <&tasha_mclk_default>;
+		pinctrl-1 = <&tasha_mclk_default>;
+		clocks = <&rpmcc RPM_SMD_DIV_CLK2>;
+	};
+
+	wcd_rst_gpio: msm_cdc_pinctrl@133 {
+		compatible = "qcom,msm-cdc-pinctrl";
+		qcom,cdc-rst-n-gpio = <&tlmm 133 0>;
+		pinctrl-names = "aud_active", "aud_sleep";
+		pinctrl-0 = <&cdc_rst_n_active>;
+		pinctrl-1 = <&cdc_rst_n_sleep>;
+	};
+
+	cdc_us_euro_sw: msm_cdc_pinctrl_us_euro_sw {
+		compatible = "qcom,msm-cdc-pinctrl";
+		pinctrl-names = "aud_active", "aud_sleep";
+		pinctrl-0 = <&us_euro_sw_active>;
+		pinctrl-1 = <&us_euro_sw_sleep>;
+	};
+
+	slim_msm: slim@c140000 {
+		cell-index = <1>;
+		compatible = "qcom,slim-ngd";
+		reg = <0x0c140000 0x2c000>,
+		      <0x0c104000 0x2a000>;
+		reg-names = "slimbus_physical", "slimbus_bam_physical";
+		interrupts = <0 163 0>,
+			     <0 180 0>;
+		interrupt-names = "slimbus_irq", "slimbus_bam_irq";
+		qcom,apps-ch-pipes = <0x600000>;
+		qcom,ea-pc = <0x170>;
+
+		dai_slim: msm_dai_slim {
+			compatible = "qcom,msm-dai-slim";
+			elemental-addr = [ff ff ff fe 17 02];
+		};
+
+		wcd9335: tasha_codec {
+			compatible = "qcom,tasha-slim-pgd";
+			elemental-addr = [00 01 A0 01 17 02];
+			interrupt-parent = <&wcd9xxx_intc>;
+			interrupts = <0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16
+				      17 18 19 20 21 22 23 24 25 26 27 28 29 30>;
+			clock-names = "wcd_clk";
+			clocks = <&clock_audio 0>;
+			qcom,wcd-rst-gpio-node = <&wcd_rst_gpio>;
+
+			cdc-vdd-buck-supply = <&eldo2_8976>;
+			qcom,cdc-vdd-buck-voltage = <1800000 1800000>;
+			qcom,cdc-vdd-buck-current = <650000>;
+
+			cdc-buck-sido-supply = <&eldo2_8976>;
+			qcom,cdc-buck-sido-voltage = <1800000 1800000>;
+			qcom,cdc-buck-sido-current = <250000>;
+
+			cdc-vdd-tx-h-supply = <&pm8950_l5>;
+			qcom,cdc-vdd-tx-h-voltage = <1800000 1800000>;
+			qcom,cdc-vdd-tx-h-current = <25000>;
+
+			cdc-vdd-rx-h-supply = <&pm8950_l5>;
+			qcom,cdc-vdd-rx-h-voltage = <1800000 1800000>;
+			qcom,cdc-vdd-rx-h-current = <25000>;
+
+			cdc-vdd-px-supply = <&pm8950_l5>;
+			qcom,cdc-vdd-px-voltage = <1800000 1800000>;
+			qcom,cdc-vdd-px-current = <10000>;
+
+			qcom,cdc-static-supplies =
+				"cdc-vdd-buck",
+				"cdc-buck-sido",
+				"cdc-vdd-tx-h",
+				"cdc-vdd-rx-h",
+				"cdc-vdd-px";
+
+			qcom,cdc-micbias1-mv = <1800>;
+			qcom,cdc-micbias2-mv = <2000>;
+			qcom,cdc-micbias3-mv = <1800>;
+			qcom,cdc-micbias4-mv = <1800>;
+			qcom,cdc-mclk-clk-rate = <9600000>;
+			qcom,cdc-slim-ifd = "tasha-slim-ifd";
+			qcom,cdc-slim-ifd-elemental-addr = [00 00 A0 01 17 02];
+			qcom,cdc-dmic-sample-rate = <2400000>;
+			qcom,cdc-mad-dmic-rate = <600000>;
+
+			wsa_spkr_wcd_sd_pinctrl: wsa_spkr_wcd_sd_pinctrl {
+				compatible = "qcom,msm-cdc-pinctrl";
+				pinctrl-names = "aud_active", "aud_sleep";
+				pinctrl-0 = <&spkr_lines_on>;
+				pinctrl-1 = <&spkr_lines_off>;
+			};
+
+			swr_master {
+				compatible = "qcom,swr-wcd";
+				qcom,swr-num-dev = <2>;
+				#address-cells = <2>;
+				#size-cells = <0>;
+
+				wsa881x_211: wsa881x@20170211 {
+					compatible = "qcom,wsa881x";
+					reg = <0 0x20170211>;
+					qcom,spkr-sd-n-node = <&wsa_spkr_wcd_sd_pinctrl>;
+				};
+
+				wsa881x_212: wsa881x@20170212 {
+					compatible = "qcom,wsa881x";
+					reg = <0 0x20170212>;
+					qcom,spkr-sd-n-node = <&wsa_spkr_wcd_sd_pinctrl>;
+				};
+
+				wsa881x_213: wsa881x@21170213 {
+					compatible = "qcom,wsa881x";
+					reg = <0 0x21170213>;
+					qcom,spkr-sd-n-node = <&wsa_spkr_wcd_sd_pinctrl>;
+				};
+
+				wsa881x_214: wsa881x@21170214 {
+					compatible = "qcom,wsa881x";
+					reg = <0 0x21170214>;
+					qcom,spkr-sd-n-node = <&wsa_spkr_wcd_sd_pinctrl>;
+				};
+			};
+		};
+	};
+
+	ext_codec: sound-9335 {
+		compatible = "qcom,msm8952-audio-slim-codec";
+		qcom,model = "msm8976-tasha-snd-card";
+
+		reg = <0x0c051000 0x4>,
+		      <0x0c051004 0x4>,
+		      <0x0c055000 0x4>,
+		      <0x0c052000 0x4>;
+		reg-names = "csr_gp_io_mux_mic_ctl",
+			    "csr_gp_io_mux_spkr_ctl",
+			    "csr_gp_io_lpaif_pri_pcm_pri_mode_muxsel",
+			    "csr_gp_io_mux_quin_ctl";
+
+		qcom,audio-routing =
+			"AIF4 VI", "MCLK",
+			"RX_BIAS", "MCLK",
+			"MADINPUT", "MCLK",
+			"AMIC1", "MIC BIAS1",
+			"MIC BIAS1", "Handset Mic",
+			"AMIC2", "MIC BIAS2",
+			"MIC BIAS2", "Headset Mic",
+			"AMIC3", "MIC BIAS3",
+			"MIC BIAS3", "Secondary Mic",
+			"Lineout_4 amp", "LINEOUT4";
+
+		qcom,cdc-us-euro-gpios = <&tlmm 144 0>;
+		qcom,cdc-us-eu-gpios = <&cdc_us_euro_sw>;
+		qcom,msm-mbhc-hphl-swh = <0>;
+		qcom,msm-mbhc-gnd-swh = <0>;
+		qcom,tasha-mclk-clk-freq = <9600000>;
+		qcom,msm-spk-ext-pa = <&tlmm 101 0>;
+
+		asoc-platform = <&pcm0>, <&pcm1>, <&pcm2>, <&voip>, <&voice>,
+				<&loopback>, <&compress>, <&hostless>,
+				<&afe>, <&lsm>, <&routing>, <&cpe>,
+				<&pcm_noirq>;
+		asoc-platform-names = "msm-pcm-dsp.0", "msm-pcm-dsp.1",
+				"msm-pcm-dsp.2", "msm-voip-dsp",
+				"msm-pcm-voice", "msm-pcm-loopback",
+				"msm-compress-dsp", "msm-pcm-hostless",
+				"msm-pcm-afe", "msm-lsm-client",
+				"msm-pcm-routing", "msm-cpe-lsm",
+				"msm-pcm-dsp-noirq";
+
+		asoc-cpu = <&dai_pri_auxpcm>, <&dai_hdmi>,
+			   <&dai_mi2s2>, <&dai_mi2s3>, <&dai_mi2s5>,
+			   <&sb_0_rx>, <&sb_0_tx>, <&sb_1_rx>, <&sb_1_tx>,
+			   <&sb_2_rx>, <&sb_2_tx>, <&sb_3_rx>, <&sb_3_tx>,
+			   <&sb_4_rx>, <&sb_4_tx>, <&sb_5_tx>,
+			   <&afe_pcm_rx>, <&afe_pcm_tx>,
+			   <&afe_proxy_rx>, <&afe_proxy_tx>,
+			   <&incall_record_rx>, <&incall_record_tx>,
+			   <&incall_music_rx>, <&incall_music_2_rx>,
+			   <&sb_5_rx>, <&bt_sco_rx>, <&bt_sco_tx>,
+			   <&int_fm_rx>, <&int_fm_tx>, <&sb_6_rx>,
+			   <&proxy_rx>, <&proxy_tx>;
+		asoc-cpu-names = "msm-dai-q6-auxpcm.1", "msm-dai-q6-hdmi.8",
+				 "msm-dai-q6-mi2s.2", "msm-dai-q6-mi2s.3",
+				 "msm-dai-q6-mi2s.5", "msm-dai-q6-dev.16384",
+				 "msm-dai-q6-dev.16385", "msm-dai-q6-dev.16386",
+				 "msm-dai-q6-dev.16387", "msm-dai-q6-dev.16388",
+				 "msm-dai-q6-dev.16389", "msm-dai-q6-dev.16390",
+				 "msm-dai-q6-dev.16391", "msm-dai-q6-dev.16392",
+				 "msm-dai-q6-dev.16393", "msm-dai-q6-dev.16395",
+				 "msm-dai-q6-dev.224", "msm-dai-q6-dev.225",
+				 "msm-dai-q6-dev.241", "msm-dai-q6-dev.240",
+				 "msm-dai-q6-dev.32771", "msm-dai-q6-dev.32772",
+				 "msm-dai-q6-dev.32773", "msm-dai-q6-dev.32770",
+				 "msm-dai-q6-dev.16394", "msm-dai-q6-dev.12288",
+				 "msm-dai-q6-dev.12289", "msm-dai-q6-dev.12292",
+				 "msm-dai-q6-dev.12293", "msm-dai-q6-dev.16396",
+				 "msm-dai-q6-dev.8194", "msm-dai-q6-dev.8195";
+
+		asoc-codec = <&stub_codec>;
+		asoc-codec-names = "msm-stub-codec.1";
+	};
+};
+
+&msm_audio_ion {
+	iommus = <&apps_smmu 0x2c01 0x0>;
+	qcom,smmu-sid-mask = <0x0 0xf>;
+};
