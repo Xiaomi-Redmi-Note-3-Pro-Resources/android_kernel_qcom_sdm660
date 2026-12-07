@@ -6,6 +6,7 @@
 #include "msm8956-kenzo-memory.dtsi"
 #include "msm8956-kenzo-batterydata.dtsi"
 #include "msm8956-kenzo-mdss.dtsi"
+#include "msm8956-kenzo-touch.dtsi"
 
 / {
 	model = "Xiaomi Redmi Note 3 (kenzo/kate), MSM8956 v1.1";
@@ -17,4 +18,23 @@
 	status = "ok";
 	pinctrl-names = "default";
 	pinctrl-0 = <&uart_console_sleep>;
+};
+
+&soc {
+	gpio_keys {
+		compatible = "gpio-keys";
+		label = "gpio-keys";
+		pinctrl-names = "default";
+		pinctrl-0 = <&gpio_key_active>;
+
+		vol_up {
+			label = "volume_up";
+			gpios = <&tlmm 113 0x1>;
+			linux,input-type = <1>;
+			linux,code = <115>;
+			gpio-key,wakeup;
+			debounce-interval = <15>;
+			linux,can-disable;
+		};
+	};
 };
