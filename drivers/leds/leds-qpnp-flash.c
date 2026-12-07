@@ -2437,6 +2437,7 @@ static int qpnp_flash_led_probe(struct platform_device *pdev)
 	struct qpnp_flash_led *led;
 	unsigned int base;
 	struct device_node *node, *temp;
+	struct power_supply *battery;
 #if IS_ENABLED(CONFIG_DEBUG_FS)
 	struct dentry *root = NULL, *file = NULL;
 #endif
@@ -2456,6 +2457,12 @@ static int qpnp_flash_led_probe(struct platform_device *pdev)
 			pdev->dev.of_node->full_name, rc);
 		return rc;
 	}
+
+	/* the charger registers it, and may itself still be waiting to probe */
+	battery = power_supply_get_by_name("battery");
+	if (!battery)
+		return -EPROBE_DEFER;
+	power_supply_put(battery);
 
 	led = devm_kzalloc(&pdev->dev, sizeof(*led), GFP_KERNEL);
 	if (!led)
