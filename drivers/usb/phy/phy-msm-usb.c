@@ -4124,6 +4124,7 @@ static int msm_otg_probe(struct platform_device *pdev)
 	struct msm_otg_platform_data *pdata;
 	void __iomem *tcsr;
 	int id_irq = 0;
+	int id_switch;
 
 	dev_info(&pdev->dev, "msm_otg probe\n");
 
@@ -4636,6 +4637,17 @@ static int msm_otg_probe(struct platform_device *pdev)
 		dev_err(&pdev->dev, "usb_phy_regulator_init failed\n");
 		goto remove_phy;
 	}
+
+	/*
+	 * Some boards (Xiaomi Redmi Note 3) switch the connector's ID line:
+	 * it reaches the PMIC, which detects host mode, only with this high.
+	 */
+	id_switch = of_get_named_gpio(pdev->dev.of_node,
+				      "qcom,usbid-switch", 0);
+	if (gpio_is_valid(id_switch) &&
+	    devm_gpio_request_one(&pdev->dev, id_switch,
+				  GPIOF_OUT_INIT_HIGH, "USB_ID_SWITCH"))
+		dev_err(&pdev->dev, "gpio req failed for the ID switch\n");
 
 	if (motg->pdata->mode == USB_OTG &&
 		motg->pdata->otg_control == OTG_PMIC_CONTROL &&
