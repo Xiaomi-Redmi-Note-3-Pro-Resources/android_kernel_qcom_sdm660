@@ -1220,6 +1220,7 @@
 #include "msm8956-mdss-pll.dtsi"
 #include "msm8956-mdss.dtsi"
 #include "msm8956-gpu.dtsi"
+#include "msm8956-vidc.dtsi"
 #include "msm8956-remoteproc.dtsi"
 #include "pm8950.dtsi"
 #include "pmi8950.dtsi"
@@ -1245,5 +1246,19 @@
 &gdsc_oxili_cx {
 	clock-names = "core_clk";
 	clocks = <&clock_gcc GCC_GFX3D_OXILI_CLK>;
+	status = "okay";
+};
+
+&gdsc_venus {
+	clock-names = "bus_clk", "core_clk";
+	clocks = <&clock_gcc GCC_VENUS0_AXI_CLK>,
+		 <&clock_gcc GCC_VENUS0_VCODEC0_CLK>;
+	status = "okay";
+};
+
+&gdsc_venus_core0 {
+	clock-names = "core0_clk";
+	clocks = <&clock_gcc GCC_VENUS0_CORE0_VCODEC0_CLK>;
+	qcom,support-hw-trigger;
 	status = "okay";
 };
