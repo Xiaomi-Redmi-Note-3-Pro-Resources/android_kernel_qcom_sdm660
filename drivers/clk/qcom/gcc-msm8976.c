@@ -18,6 +18,7 @@
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/of_device.h>
+#include <linux/of_platform.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
@@ -38,6 +39,35 @@
 #define APSS_MISC		0x60000
 
 static DEFINE_VDD_REGULATORS(vdd_dig, VDD_DIG_NUM, 1, vdd_corner);
+
+enum vdd_gfx_levels {
+	VDD_GFX_NONE,
+	VDD_GFX_MIN_SVS,
+	VDD_GFX_LOWER,
+	VDD_GFX_LOW_SVS,
+	VDD_GFX_LOW,
+	VDD_GFX_NOMINAL,
+	VDD_GFX_NOM_PLUS,
+	VDD_GFX_HIGH,
+	VDD_GFX_TURBO,
+	VDD_GFX_SUPER_TURBO,
+	VDD_GFX_NUM
+};
+
+static int vdd_gfx_corner[] = {
+	0,
+	1,
+	2,
+	3,
+	4,
+	5,
+	6,
+	7,
+	8,
+	9,
+};
+
+static DEFINE_VDD_REGULATORS(vdd_gfx, VDD_GFX_NUM, 1, vdd_gfx_corner);
 
 enum {
 	P_GPLL0_OUT_MAIN,
@@ -3333,14 +3363,18 @@ static struct clk_branch gcc_oxili_gfx3d_clk = {
 			.num_parents = 1,
 			.flags = CLK_SET_RATE_PARENT,
 			.ops = &clk_branch2_ops,
-			.vdd_class = &vdd_dig,
-			.num_rate_max = VDD_DIG_NUM,
-			.rate_max = (unsigned long[VDD_DIG_NUM]) {
-				[VDD_DIG_LOWER] = 300000000,
-				[VDD_DIG_LOW] = 366670000,
-				[VDD_DIG_NOMINAL] = 432000000,
-				[VDD_DIG_NOM_PLUS] = 480000000,
-				[VDD_DIG_HIGH] = 600000000,
+			.vdd_class = &vdd_gfx,
+			.num_rate_max = VDD_GFX_NUM,
+			.rate_max = (unsigned long[VDD_GFX_NUM]) {
+				[VDD_GFX_MIN_SVS] = 133333333,
+				[VDD_GFX_LOWER] = 200000000,
+				[VDD_GFX_LOW_SVS] = 266666667,
+				[VDD_GFX_LOW] = 300000000,
+				[VDD_GFX_NOMINAL] = 366670000,
+				[VDD_GFX_NOM_PLUS] = 432000000,
+				[VDD_GFX_HIGH] = 480000000,
+				[VDD_GFX_TURBO] = 550000000,
+				[VDD_GFX_SUPER_TURBO] = 600000000,
 			},
 		},
 	},
@@ -4260,9 +4294,93 @@ static u32 gcc_msm8976_gfx_version(struct platform_device *pdev)
 	return (efuse >> 20) & 0x1;
 }
 
+static struct clk_hw *gcc_msm8976_clk_hw_get(struct of_phandle_args *clkspec,
+					     void *data)
+{
+	unsigned int idx = clkspec->args[0];
+
+	if (idx == GCC_GFX3D_OXILI_CLK && !gcc_oxili_gfx3d_clk.clkr.hw.core)
+		return ERR_PTR(-EPROBE_DEFER);
+
+	if (idx < ARRAY_SIZE(gcc_msm8976_hws) && gcc_msm8976_hws[idx])
+		return gcc_msm8976_hws[idx];
+
+	if (idx < ARRAY_SIZE(gcc_msm8976_clocks) && gcc_msm8976_clocks[idx])
+		return &gcc_msm8976_clocks[idx]->hw;
+
+	if (idx >= max(ARRAY_SIZE(gcc_msm8976_clocks),
+		       ARRAY_SIZE(gcc_msm8976_hws))) {
+		pr_err("invalid index %u\n", idx);
+		return ERR_PTR(-EINVAL);
+	}
+
+	return ERR_PTR(-ENOENT);
+}
+
+static void gcc_msm8976_put_vdd_gfx(void *data)
+{
+	vdd_gfx.regulator[0] = NULL;
+	regulator_put(data);
+}
+
+static int gcc_msm8976_gfx_probe(struct platform_device *pdev)
+{
+	struct device *gcc_dev = pdev->dev.parent;
+	struct device_node *opp_np;
+	struct platform_device *opp_pdev;
+	struct regulator *reg;
+	int ret;
+
+	reg = regulator_get(gcc_dev, "vdd_gfx");
+	if (IS_ERR(reg)) {
+		if (PTR_ERR(reg) != -EPROBE_DEFER)
+			dev_err(&pdev->dev, "Unable to get vdd_gfx regulator\n");
+		return PTR_ERR(reg);
+	}
+
+	/* Ensure target GPU device exists before clk_hw registration builds OPPs */
+	opp_np = of_parse_phandle(gcc_dev->of_node,
+				  "qcom,gcc_oxili_gfx3d_clk-opp-handle", 0);
+	if (opp_np) {
+		opp_pdev = of_find_device_by_node(opp_np);
+		of_node_put(opp_np);
+		if (!opp_pdev) {
+			regulator_put(reg);
+			return -EPROBE_DEFER;
+		}
+		put_device(&opp_pdev->dev);
+	}
+
+	vdd_gfx.regulator[0] = reg;
+	ret = devm_add_action_or_reset(gcc_dev, gcc_msm8976_put_vdd_gfx, reg);
+	if (ret)
+		return ret;
+
+	ret = devm_clk_register_regmap(gcc_dev, &gcc_oxili_gfx3d_clk.clkr);
+	if (ret) {
+		vdd_gfx.regulator[0] = NULL;
+		return ret;
+	}
+
+	return 0;
+}
+
+static struct platform_driver gcc_msm8976_gfx_driver = {
+	.probe = gcc_msm8976_gfx_probe,
+	.driver = {
+		.name = "gcc-msm8976-gfx",
+	},
+};
+
+static void gcc_msm8976_unregister_gfx(void *data)
+{
+	platform_device_unregister(data);
+}
+
 static int gcc_msm8976_probe(struct platform_device *pdev)
 {
 	struct regmap *regmap;
+	struct platform_device *gfx_pdev;
 	struct clk *clk;
 	u32 val;
 	int ret;
@@ -4288,9 +4406,10 @@ static int gcc_msm8976_probe(struct platform_device *pdev)
 		sdcc1_apps_clk_src.clkr.hw.init = &sdcc1_apps_clk_src_8976v1_1_init;
 	}
 
-	if (gcc_msm8976_gfx_version(pdev)) {
+	if (gcc_msm8976_gfx_version(pdev) &&
+	    !of_machine_is_compatible("qcom,msm8956")) {
 		gfx3d_clk_src.freq_tbl = ftbl_gfx3d_clk_src_v1;
-		gcc_oxili_gfx3d_clk.clkr.hw.init->rate_max[VDD_DIG_HIGH] = 621330000;
+		gcc_oxili_gfx3d_clk.clkr.hw.init->rate_max[VDD_GFX_SUPER_TURBO] = 621330000;
 	}
 
 	regmap = qcom_cc_map(pdev, &gcc_msm8976_desc);
@@ -4309,11 +4428,26 @@ static int gcc_msm8976_probe(struct platform_device *pdev)
 	if (ret)
 		return ret;
 
+	/*
+	 * CPR2-GFX needs GCC's RBCPR clocks before it can register vdd_gfx, so
+	 * register all other GCC clocks first and defer gcc_oxili_gfx3d_clk
+	 * into a child companion device to avoid a probe cycle.
+	 */
+	gcc_msm8976_clocks[GCC_GFX3D_OXILI_CLK] = NULL;
+
 	ret = qcom_cc_really_probe(pdev, &gcc_msm8976_desc, regmap);
 	if (ret) {
+		gcc_msm8976_clocks[GCC_GFX3D_OXILI_CLK] = &gcc_oxili_gfx3d_clk.clkr;
 		dev_err(&pdev->dev, "Failed to register GCC clocks\n");
 		return ret;
 	}
+
+	devm_of_clk_del_provider(&pdev->dev);
+	gcc_msm8976_clocks[GCC_GFX3D_OXILI_CLK] = &gcc_oxili_gfx3d_clk.clkr;
+	ret = devm_of_clk_add_hw_provider(&pdev->dev, gcc_msm8976_clk_hw_get,
+					  NULL);
+	if (ret)
+		return ret;
 
 	clk_set_rate(apss_ahb_clk_src.clkr.hw.clk, 19200000);
 	clk_prepare_enable(apss_ahb_clk_src.clkr.hw.clk);
@@ -4336,6 +4470,16 @@ static int gcc_msm8976_probe(struct platform_device *pdev)
 	if (ret)
 		return ret;
 
+	gfx_pdev = platform_device_register_data(&pdev->dev, "gcc-msm8976-gfx",
+						 PLATFORM_DEVID_NONE, NULL, 0);
+	if (IS_ERR(gfx_pdev))
+		return PTR_ERR(gfx_pdev);
+
+	ret = devm_add_action_or_reset(&pdev->dev, gcc_msm8976_unregister_gfx,
+				       gfx_pdev);
+	if (ret)
+		return ret;
+
 	dev_info(&pdev->dev, "Registered GCC clocks\n");
 
 	return 0;
@@ -4351,13 +4495,24 @@ static struct platform_driver gcc_msm8976_driver = {
 
 static int __init gcc_msm8976_init(void)
 {
-	return platform_driver_register(&gcc_msm8976_driver);
+	int ret;
+
+	ret = platform_driver_register(&gcc_msm8976_gfx_driver);
+	if (ret)
+		return ret;
+
+	ret = platform_driver_register(&gcc_msm8976_driver);
+	if (ret)
+		platform_driver_unregister(&gcc_msm8976_gfx_driver);
+
+	return ret;
 }
 core_initcall(gcc_msm8976_init);
 
 static void __exit gcc_msm8976_exit(void)
 {
 	platform_driver_unregister(&gcc_msm8976_driver);
+	platform_driver_unregister(&gcc_msm8976_gfx_driver);
 }
 module_exit(gcc_msm8976_exit);
 
