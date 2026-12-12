@@ -112,6 +112,24 @@ static void adreno_ringbuffer_wptr(struct adreno_device *adreno_dev,
 			if (gpudev->gpu_keepalive)
 				gpudev->gpu_keepalive(adreno_dev, false);
 
+			/*
+			 * A5xx has hung with the hardware write pointer one
+			 * submission behind, so check that the write took
+			 */
+			if (adreno_is_a5xx(adreno_dev)) {
+				unsigned int wptr;
+
+				adreno_readreg(adreno_dev,
+					ADRENO_REG_CP_RB_WPTR, &wptr);
+				if (wptr != rb->_wptr) {
+					dev_err_ratelimited(device->dev,
+						"RB[%d]: wptr write dropped: %4.4x, expected %4.4x\n",
+						rb->id, wptr, rb->_wptr);
+					adreno_writereg(adreno_dev,
+						ADRENO_REG_CP_RB_WPTR,
+						rb->_wptr);
+				}
+			}
 		}
 	} else {
 		/*

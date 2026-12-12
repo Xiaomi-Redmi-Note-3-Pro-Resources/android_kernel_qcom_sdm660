@@ -29,6 +29,7 @@ extern unsigned int adreno_drawobj_timeout;
  * @tail: Queues tail pointer
  * @active_context_count: Number of active contexts seen in this rb drawqueue
  * @expires: The jiffies value at which this drawqueue has run too long
+ * @wptr_resent: The write pointer was sent again since the last retire
  */
 struct adreno_dispatcher_drawqueue {
 	struct kgsl_drawobj_cmd *cmd_q[ADRENO_DISPATCH_DRAWQUEUE_SIZE];
@@ -37,6 +38,7 @@ struct adreno_dispatcher_drawqueue {
 	unsigned int tail;
 	int active_context_count;
 	unsigned long expires;
+	bool wptr_resent;
 };
 
 /**

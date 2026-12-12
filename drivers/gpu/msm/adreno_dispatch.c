@@ -2448,6 +2448,52 @@ static int adreno_dispatch_retire_drawqueue(struct adreno_device *adreno_dev,
 	return count;
 }
 
+/*
+ * A GPU that never saw the last write pointer update looks hung while it is only
+ * waiting, so send the pointer once more before calling it a fault
+ */
+static bool _adreno_dispatch_resend_wptr(struct adreno_device *adreno_dev,
+		struct adreno_dispatcher_drawqueue *drawqueue)
+{
+	struct kgsl_device *device = KGSL_DEVICE(adreno_dev);
+	struct adreno_ringbuffer *rb = DRAWQUEUE_RB(drawqueue);
+	unsigned int wptr;
+	unsigned long flags;
+	bool resent = false;
+
+	if (!adreno_is_a5xx(adreno_dev) || drawqueue->wptr_resent)
+		return false;
+
+	mutex_lock(&device->mutex);
+	if (!kgsl_state_is_awake(device))
+		goto unlock;
+
+	spin_lock_irqsave(&rb->preempt_lock, flags);
+	if (adreno_in_preempt_state(adreno_dev, ADRENO_PREEMPT_NONE) &&
+			adreno_dev->cur_rb == rb) {
+		adreno_readreg(adreno_dev, ADRENO_REG_CP_RB_WPTR, &wptr);
+		if (wptr != rb->wptr) {
+			adreno_writereg(adreno_dev, ADRENO_REG_CP_RB_WPTR,
+				rb->wptr);
+			resent = true;
+		}
+	}
+	spin_unlock_irqrestore(&rb->preempt_lock, flags);
+
+	if (resent) {
+		dev_err(device->dev,
+			"RB[%d]: GPU stalled at wptr %4.4x, resent %4.4x\n",
+			rb->id, wptr, rb->wptr);
+		drawqueue->wptr_resent = true;
+		drawqueue->expires = jiffies +
+			msecs_to_jiffies(adreno_drawobj_timeout);
+	}
+
+unlock:
+	mutex_unlock(&device->mutex);
+	return resent;
+}
+
 static void _adreno_dispatch_check_timeout(struct adreno_device *adreno_dev,
 		struct adreno_dispatcher_drawqueue *drawqueue)
 {
@@ -2467,6 +2513,9 @@ static void _adreno_dispatch_check_timeout(struct adreno_device *adreno_dev,
 	if (drawobj->context->flags & KGSL_CONTEXT_NO_FAULT_TOLERANCE)
 		return;
 
+	if (_adreno_dispatch_resend_wptr(adreno_dev, drawqueue))
+		return;
+
 	pr_context(device, drawobj->context, "gpu timeout ctx %d ts %d\n",
 		drawobj->context->id, drawobj->timestamp);
 
@@ -2483,6 +2532,10 @@ static int adreno_dispatch_process_drawqueue(struct adreno_device *adreno_dev,
 		struct adreno_dispatcher_drawqueue *drawqueue)
 {
 	int count = adreno_dispatch_retire_drawqueue(adreno_dev, drawqueue);
+
+	/* Progress was made, so a later stall may be resent again */
+	if (count)
+		drawqueue->wptr_resent = false;
 
 	/* Nothing to do if there are no pending commands */
 	if (adreno_drawqueue_is_empty(drawqueue))
