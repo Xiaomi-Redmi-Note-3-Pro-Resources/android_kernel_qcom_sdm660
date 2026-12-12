@@ -367,6 +367,12 @@
 
 	mdss_rotator: qcom,mdss_rotator {
 		compatible = "qcom,mdss_rotator";
+		/*
+		 * Off: libsdmextension plans camera preview rotation on it, and the
+		 * rotator then faults the SMMU and panics. Rotated layers go to
+		 * the GPU, as they did before the extension was loaded.
+		 */
+		status = "disabled";
 		qcom,mdss-wb-count = <1>;
 		qcom,mdss-has-downscale;
 		/* Bus Scale Settings */
