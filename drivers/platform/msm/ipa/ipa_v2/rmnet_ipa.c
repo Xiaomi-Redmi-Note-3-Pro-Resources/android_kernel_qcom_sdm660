@@ -1314,6 +1314,10 @@ static int handle_ingress_format(struct net_device *dev,
 		mutex_unlock(&ipa_to_apps_pipe_handle_guard);
 		return -EFAULT;
 	}
+	/* replace the default pipe made at egress setup */
+	if (ipa_to_apps_hdl != (u32)-1 &&
+	    !ipa2_teardown_sys_pipe(ipa_to_apps_hdl))
+		ipa_to_apps_hdl = -1;
 	ret = ipa2_setup_sys_pipe(&ipa_to_apps_ep_cfg, &ipa_to_apps_hdl);
 	mutex_unlock(&ipa_to_apps_pipe_handle_guard);
 
@@ -1626,6 +1630,30 @@ static int ipa_wwan_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)
 				egress_set = true;
 				IPAWANDBG("no UL-rules, egress_set(%d)\n",
 					egress_set);
+			}
+			/*
+			 * netmgrd may not send SET_INGRESS_DATA_FORMAT. Without
+			 * an APPS_WAN_CONS pipe the downlink has no consumer:
+			 * IPA stalls, the modem crashes and its restart hangs
+			 * in IPA with the RTNL lock held.
+			 *
+			 * Match the uplink checksum setting: rmnet drops
+			 * every downlink packet if it expects a checksum
+			 * trailer and IPA does not add one.
+			 */
+			if (ipa_to_apps_hdl == (u32)-1) {
+				struct rmnet_ioctl_extended_s idf = {
+					.extended_ioctl =
+					RMNET_IOCTL_SET_INGRESS_DATA_FORMAT,
+				};
+
+				if (extend_ioctl_data.u.data &
+				    RMNET_IOCTL_EGRESS_FORMAT_CHECKSUM)
+					idf.u.data =
+					RMNET_IOCTL_INGRESS_FORMAT_CHECKSUM;
+
+				if (handle_ingress_format(dev, &idf))
+					IPAWANERR("no default ingress pipe\n");
 			}
 			break;
 		case RMNET_IOCTL_SET_INGRESS_DATA_FORMAT:/*  Set IDF  */
