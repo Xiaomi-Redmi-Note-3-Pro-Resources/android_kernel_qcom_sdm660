@@ -3745,16 +3745,6 @@ static int msm_isp_request_frame(struct vfe_device *vfe_dev,
 	 * In case of standalone RDI streaming, SOF are used from
 	 * individual intf.
 	 */
-	/*
-	 * If frame_id = 1 then no eof check is needed
-	 */
-	if (vfe_dev->axi_data.src_info[frame_src].active &&
-		frame_src == VFE_PIX_0 &&
-		!vfe_dev->axi_data.src_info[frame_src].accept_frame) {
-		pr_debug("%s:%d invalid time to request frame %d\n",
-			__func__, __LINE__, frame_id);
-		goto error;
-	}
 	if ((vfe_dev->axi_data.src_info[frame_src].active && (frame_id !=
 		vfe_dev->axi_data.src_info[frame_src].frame_id +
 		vfe_dev->axi_data.src_info[frame_src].sof_counter_step)) ||
